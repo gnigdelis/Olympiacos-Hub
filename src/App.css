@@ -1306,3 +1306,263 @@
     gap: 8px !important;
   }
 }
+
+
+
+/* =========================================================
+   OLYMPIACOS HUB — MOBILE RESPONSIVE REFINEMENT
+   Desktop layout remains unchanged.
+   ========================================================= */
+
+@media (max-width: 760px) {
+  html, body, #root {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  .app-shell {
+    width: 100%;
+    min-width: 0;
+    overflow-x: clip;
+  }
+
+  .main-content {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .hero {
+    min-width: 0;
+    min-height: 0;
+    padding: 22px 16px;
+  }
+
+  .hero h1 {
+    font-size: clamp(25px, 6vw, 32px);
+    line-height: 1.12;
+  }
+
+  .hero p {
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  .score-grid, .middle-grid, .bottom-grid {
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .score-card, .panel {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .score-card { padding: 16px; }
+
+  .score-content {
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .last-match {
+    min-width: 0;
+    padding-right: 0;
+  }
+
+  .next-match {
+    min-width: 0;
+    width: 100%;
+    border-left: 0;
+    border-top: 1px solid #ffffff36;
+    padding: 14px 0 0;
+  }
+
+  .next-match-info {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 76px;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 10px;
+    overflow: hidden;
+  }
+
+  .next-match-info > * { min-width: 0; }
+
+  .next-match-info strong {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+  }
+
+  .next-match-info small {
+    flex-wrap: wrap;
+    line-height: 1.35;
+  }
+
+  .teams-score {
+    min-width: 0;
+    justify-content: space-around;
+    gap: 8px;
+  }
+
+  .team {
+    min-width: 0;
+    flex: 1 1 0;
+    font-size: 12px;
+  }
+
+  .score-number {
+    flex: 0 0 auto;
+    font-size: clamp(23px, 6vw, 29px);
+  }
+
+  .team-mark {
+    width: 46px;
+    height: 46px;
+  }
+
+  .panel-heading {
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+
+  .panel-heading h2 {
+    min-width: 0;
+    white-space: normal;
+  }
+
+  .filter-tabs {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .fixture-row {
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: 42px minmax(0, 1fr) 52px;
+    gap: 6px;
+  }
+
+  .fixture-teams {
+    min-width: 0;
+    flex-wrap: wrap;
+    font-size: 10px;
+    line-height: 1.25;
+  }
+
+  .fixture-teams > * { min-width: 0; }
+
+  .fixture-time {
+    min-width: 0;
+    font-size: 10px;
+    white-space: nowrap;
+  }
+
+  .news-row {
+    min-width: 0;
+    gap: 9px;
+  }
+
+  .news-image {
+    min-width: 88px;
+    width: 88px;
+    height: 62px;
+    flex: 0 0 88px;
+  }
+
+  .news-details { min-width: 0; }
+
+  .news-details strong {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .news-meta { flex-wrap: wrap; }
+  .footer { min-width: 0; flex-wrap: wrap; }
+}
+
+@media (max-width: 420px) {
+  .hero { padding: 19px 14px; }
+
+  .hero-eyebrow {
+    font-size: 9px;
+    letter-spacing: 1px;
+    line-height: 1.4;
+  }
+
+  .hero h1 { font-size: 26px; }
+  .hero p { font-size: 13px; }
+
+  .score-card {
+    padding: 14px;
+    border-radius: 13px;
+  }
+
+  .card-heading {
+    font-size: 15px;
+    margin-bottom: 13px;
+  }
+
+  .muted-label {
+    margin-bottom: 11px;
+    font-size: 10px;
+  }
+
+  .next-match-info {
+    padding: 11px;
+    gap: 9px;
+  }
+
+  .next-match-info strong { font-size: 14px; }
+  .next-match-info small { font-size: 10px; }
+
+  .panel { padding: 13px 12px; }
+  .panel-heading h2 { font-size: 13px; }
+
+  .filter-tabs button {
+    padding: 6px 7px;
+    font-size: 9px;
+  }
+
+  .fixture-row {
+    grid-template-columns: 39px minmax(0, 1fr) 47px;
+    gap: 5px;
+  }
+
+  .fixture-date {
+    height: 46px;
+    font-size: 10px;
+  }
+
+  .fixture-teams {
+    font-size: 9px;
+    gap: 3px;
+  }
+
+  .fixture-time { font-size: 9px; }
+
+  .news-image {
+    min-width: 78px;
+    width: 78px;
+    height: 58px;
+    flex-basis: 78px;
+  }
+}
+
+@media (max-width: 760px) {
+  /* Prevent long club names and labels from widening mobile cards. */
+  .score-card *, .panel *, .fixture-row *, .news-row * {
+    min-width: 0;
+  }
+}
