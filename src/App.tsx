@@ -620,6 +620,7 @@ async function loadAdditionalOlympiacosMatches(): Promise<DisplayMatch[]> {
     // Ολυμπιακός: ο επόμενος αγώνας ανεξαρτήτως διοργάνωσης
     // (π.χ. UEFA Europa League, Champions League ή Conference League).
     `${baseUrl}/eventsnext.php?id=133754`,
+    `${baseUrl}/eventslast.php?id=133754`,
   ];
 
   const responses = await Promise.allSettled(
