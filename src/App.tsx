@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Home, CircleDot, CalendarDays, Trophy, History, Newspaper,
-  Bell, Settings, ChartNoAxesColumn, Search, UserCircle,
+  ChartNoAxesColumn, Search, UserCircle,
   ChevronRight, Clock, ArrowUpRight, Basketball,
   CheckCircle2, Menu, X, Flame
 } from "lucide-react";
@@ -167,8 +167,6 @@ const navItems = [
   { name: "Βαθμολογίες", icon: ChartNoAxesColumn },
   { name: "Ιστορικό", icon: History },
   { name: "Νέα & Μεταγραφές", icon: Newspaper },
-  { name: "Ειδοποιήσεις", icon: Bell },
-  { name: "Ρυθμίσεις", icon: Settings },
 ];
 
 const localTeamBadges: Record<string, string> = {
@@ -738,7 +736,6 @@ async function loadAdditionalOlympiacosMatches(): Promise<DisplayMatch[]> {
     // Ολυμπιακός: ο επόμενος αγώνας ανεξαρτήτως διοργάνωσης
     // (π.χ. UEFA Europa League, Champions League ή Conference League).
     `${baseUrl}/eventsnext.php?id=133754`,
-    `${baseUrl}/eventslast.php?id=133754`,
   ];
 
   const responses = await Promise.allSettled(
@@ -1421,7 +1418,7 @@ function App() {
     <div className="app-shell">
       <aside className={`sidebar ${mobileMenu ? "open" : ""}`}>
         <div className="brand">
-          <div className="brand-emblem">Ο</div>
+          <img className="brand-emblem" src="/images/teams/olympiacos-football.png" alt="Σήμα Ολυμπιακού" style={{ objectFit: "contain", padding: 2 }} />
           <div className="brand-name">
             <strong>OLYMPIACOS</strong>
             <span>HUB</span>
@@ -1439,7 +1436,6 @@ function App() {
               <Icon size={20} strokeWidth={2.2} />
               <span>{name}</span>
               {name === "Ποδόσφαιρο" || name === "Μπάσκετ" ? <ChevronRight className="nav-arrow" size={16} /> : null}
-              {name === "Ειδοποιήσεις" && <span className="notification-dot" />}
             </button>
           ))}
         </nav>
@@ -1457,7 +1453,6 @@ function App() {
           <button className="mobile-menu" onClick={() => setMobileMenu(true)}><Menu /></button>
           <div className="breadcrumb">OLYMPIACOS <span>/</span> {activePage.toUpperCase()}</div>
           <div className="header-actions">
-            <button className="icon-button" aria-label="Ειδοποιήσεις"><Bell size={20} /><i /></button>
             <button className="icon-button" aria-label="Προφίλ"><UserCircle size={23} /></button>
           </div>
         </header>
@@ -1515,14 +1510,6 @@ function App() {
                   <p>Το επίσημο πρόγραμμα και οι φάσεις δημοσιεύονται από την Ελληνική Ομοσπονδία Καλαθοσφαίρισης.</p>
                   <a href="https://www.basket.gr/slider/kypello-andron-to-programma-ton-agon/186172/" target="_blank" rel="noreferrer">Πρόγραμμα Κυπέλλου Ανδρών στην ΕΟΚ <ArrowUpRight size={14} /></a>
                 </div>
-              </div>
-            ) : activePage === "Ρυθμίσεις" || activePage === "Ειδοποιήσεις" ? (
-              <div className="panel section-empty-state">
-                {activePage === "Ρυθμίσεις" ? <Settings size={30} /> : <Bell size={30} />}
-                <h2>{activePage === "Ρυθμίσεις" ? "Ρυθμίσεις εφαρμογής" : "Ειδοποιήσεις"}</h2>
-                <p>{activePage === "Ρυθμίσεις"
-                  ? "Οι επιλογές παραμετροποίησης θα προστεθούν σε επόμενο στάδιο."
-                  : "Δεν υπάρχουν ακόμη ενεργές ειδοποιήσεις. Η λειτουργία ειδοποιήσεων θα συνδεθεί σε επόμενο στάδιο."}</p>
               </div>
             ) : (
               <>
