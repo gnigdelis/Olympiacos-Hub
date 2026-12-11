@@ -609,6 +609,124 @@ function formatCupEvent(event: CupEvent): DisplayMatch | null {
   };
 }
 
+type EspnScoreboardEvent = {
+  id: string;
+  date: string;
+  competitions?: Array<{
+    status?: { type?: { completed?: boolean; detail?: string } };
+    competitors?: Array<{
+      homeAway?: string;
+      score?: string | number;
+      team?: {
+        displayName?: string;
+        name?: string;
+        logo?: string;
+      };
+    }>;
+  }>;
+  status?: { type?: { completed?: boolean; detail?: string } };
+};
+
+type EspnScoreboardResponse = { events?: EspnScoreboardEvent[] };
+
+const espnEuropeanCompetitions = [
+  { slug: "uefa.europa", name: "UEFA Europa League" },
+  { slug: "uefa.champions", name: "UEFA Champions League" },
+  { slug: "uefa.europa.conf", name: "UEFA Conference League" },
+] as const;
+
+function formatEspnOlympiacosEvent(
+  event: EspnScoreboardEvent,
+  competitionName: string,
+): DisplayMatch | null {
+  const competition = event.competitions?.[0];
+  const competitors = competition?.competitors ?? [];
+  const home = competitors.find((team) => team.homeAway === "home");
+  const away = competitors.find((team) => team.homeAway === "away");
+  if (!home || !away) return null;
+
+  const homeName = home.team?.displayName || home.team?.name || "";
+  const awayName = away.team?.displayName || away.team?.name || "";
+  if (!isOlympiacosTeam(homeName) && !isOlympiacosTeam(awayName)) return null;
+
+  const completed = competition?.status?.type?.completed ??
+    event.status?.type?.completed ?? false;
+  if (!completed || home.score == null || away.score == null || !event.date) return null;
+
+  const parsedDate = new Date(event.date);
+  const homeScore = Number(home.score);
+  const awayScore = Number(away.score);
+  if (
+    Number.isNaN(parsedDate.getTime()) ||
+    !Number.isFinite(homeScore) ||
+    !Number.isFinite(awayScore)
+  ) return null;
+
+  const dateFormatter = new Intl.DateTimeFormat("el-GR", {
+    timeZone: "Europe/Athens", day: "2-digit", month: "2-digit",
+  });
+  const dayFormatter = new Intl.DateTimeFormat("el-GR", {
+    timeZone: "Europe/Athens", weekday: "short",
+  });
+  const timeFormatter = new Intl.DateTimeFormat("el-GR", {
+    timeZone: "Europe/Athens", hour: "2-digit", minute: "2-digit", hour12: false,
+  });
+
+  return {
+    id: `espn-${event.id}`,
+    day: dayFormatter.format(parsedDate).replace(".", "").toUpperCase(),
+    date: dateFormatter.format(parsedDate),
+    competition: competitionName,
+    home: homeName || "Άγνωστη ομάδα",
+    away: awayName || "Άγνωστη ομάδα",
+    time: timeFormatter.format(parsedDate),
+    sport: "Ποδόσφαιρο",
+    icon: "🏆",
+    timestamp: parsedDate.getTime(),
+    status: "completed",
+    homeScore,
+    awayScore,
+    homeLogo: home.team?.logo ?? null,
+    awayLogo: away.team?.logo ?? null,
+  };
+}
+
+async function loadRecentOlympiacosEuropeanMatches(): Promise<DisplayMatch[]> {
+  // ESPN scoreboard uses one calendar date per request. UEFA matchdays are
+  // normally Tuesday, Wednesday and Thursday, so avoid unnecessary daily calls.
+  const matchdayDates: string[] = [];
+  for (let offset = 0; offset < 30; offset++) {
+    const date = new Date();
+    date.setUTCDate(date.getUTCDate() - offset);
+    if (![2, 3, 4].includes(date.getUTCDay())) continue;
+    matchdayDates.push(date.toISOString().slice(0, 10).replace(/-/g, ""));
+  }
+
+  const requests = espnEuropeanCompetitions.flatMap(({ slug, name }) =>
+    matchdayDates.map(async (date) => {
+      const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard?dates=${date}&limit=500`;
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`ESPN ${slug} ${date} HTTP ${response.status}`);
+      const data = await response.json() as EspnScoreboardResponse;
+      return (data.events ?? [])
+        .map((event) => formatEspnOlympiacosEvent(event, name))
+        .filter((match): match is DisplayMatch => match !== null);
+    })
+  );
+
+  const responses = await Promise.allSettled(requests);
+  const matches = new Map<string, DisplayMatch>();
+  for (const result of responses) {
+    if (result.status !== "fulfilled") {
+      // A missing scoreboard day/competition must not block other results.
+      console.warn("Δεν φορτώθηκε μία ημερήσια βαθμολογία UEFA από το ESPN:", result.reason);
+      continue;
+    }
+    for (const match of result.value) matches.set(match.id, match);
+  }
+  return Array.from(matches.values());
+}
+
 async function loadAdditionalOlympiacosMatches(): Promise<DisplayMatch[]> {
   const baseUrl = "https://www.thesportsdb.com/api/v1/json/123";
   const endpoints = [
@@ -642,9 +760,20 @@ async function loadAdditionalOlympiacosMatches(): Promise<DisplayMatch[]> {
     }
   }
 
-  return Array.from(events.values())
+  const sportsDbMatches = Array.from(events.values())
     .map(formatCupEvent)
     .filter((match): match is DisplayMatch => match !== null);
+
+  // TheSportsDB remains responsible for the Greek Cup and upcoming fixtures.
+  // ESPN adds completed European matches from all three UEFA competitions.
+  let espnMatches: DisplayMatch[] = [];
+  try {
+    espnMatches = await loadRecentOlympiacosEuropeanMatches();
+  } catch (error) {
+    console.warn("Δεν φορτώθηκαν τα ευρωπαϊκά αποτελέσματα ESPN:", error);
+  }
+
+  return [...sportsDbMatches, ...espnMatches];
 }
 
 function StandingsTable({
