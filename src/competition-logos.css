@@ -1,0 +1,70 @@
+/* Competition logos: fixed dimensions prevent oversized wordmarks */
+.competition {
+  display: flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  min-width: 0 !important;
+  max-width: 118px;
+  overflow: hidden;
+  font-size: 10px !important;
+  line-height: 1.15 !important;
+}
+.competition-logo {
+  display: block !important;
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+  max-width: 26px !important;
+  min-height: 26px !important;
+  max-height: 26px !important;
+  flex: 0 0 26px !important;
+  object-fit: contain !important;
+  background: transparent !important;
+}
+.competition-logo.tall {
+  width: 24px !important;
+  min-width: 24px !important;
+  max-width: 24px !important;
+  flex-basis: 24px !important;
+}
+.competition-name {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.competition-logo-fallback {
+  display: inline-flex;
+  width: 26px !important;
+  min-width: 26px !important;
+  max-width: 26px !important;
+  height: 26px !important;
+  flex: 0 0 26px !important;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+}
+.result-competition {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.result-competition .competition-logo {
+  width: 22px !important;
+  min-width: 22px !important;
+  max-width: 22px !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  max-height: 22px !important;
+  flex-basis: 22px !important;
+}
+@media (max-width: 760px) {
+  .competition { max-width: 92px; font-size: 9px !important; }
+  .competition-logo { width: 22px !important; min-width: 22px !important; max-width: 22px !important; height: 22px !important; min-height: 22px !important; max-height: 22px !important; flex-basis: 22px !important; }
+}
+/* UEFA Europa League – λευκό φόντο για να διακρίνεται το σήμα */
+.competition-logo.europa-league {
+  background: #ffffff !important;
+  border-radius: 50%;
+  padding: 3px;
+  object-fit: contain !important;
+}
