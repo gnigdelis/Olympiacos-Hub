@@ -58,45 +58,107 @@ function teamObject(row: any): any {
 }
 
 function mapUefaRows(payload: any): StandingRow[] {
-  const candidates = arraysDeep(payload).filter((arr) => arr.some((x) =>
-    pick(x, ["rank", "position", "place", "ranking", "team", "club", "participant"]) !== undefined));
+  // UEFA returns standings grouped by round/group. The `items` property can
+  // itself contain JSON text, so arraysDeep also unwraps JSON-encoded arrays.
+  const candidates = arraysDeep(payload).filter((arr) => arr.some((row) => {
+    if (!row || typeof row !== "object") return false;
+    const hasPosition = pick(row, ["rank", "position", "place", "ranking", "rankNumber"]) !== undefined;
+    const hasTeam = pick(row, [
+      "team", "club", "participant", "internationalName", "displayName",
+      "teamName", "clubName", "team_international_name", "team_name",
+    ]) !== undefined;
+    return hasPosition && hasTeam;
+  }));
   candidates.sort((a, b) => b.length - a.length);
   const source = candidates[0] ?? [];
+
   return source.map((row: any, index: number) => {
-    const team = teamObject(row);
-    const teamName = pick(team, ["internationalName", "displayName", "name", "teamName", "shortName", "abbreviation"])
-      ?? pick(row, ["teamName", "name", "clubName"]);
-    const played = pick(row, ["played", "matchesPlayed", "gamesPlayed", "playedMatches"]);
-    const wins = pick(row, ["won", "wins", "matchesWon"]);
-    const draws = pick(row, ["drawn", "draws", "matchesDrawn"]);
-    const losses = pick(row, ["lost", "losses", "matchesLost"]);
-    const goalsFor = pick(row, ["for", "goalsFor", "scored", "goalsScored"]);
-    const goalsAgainst = pick(row, ["against", "goalsAgainst", "conceded", "goalsConceded"]);
-    const difference = pick(row, ["goalDifference", "difference", "goalsDiff"]);
-    const logoUrl = pick(team, ["logoUrl", "crestUrl", "imageUrl", "logo", "crest"])
-      ?? pick(row, ["logoUrl", "crestUrl", "teamLogo"]);
-    const position = pick(row, ["rank", "position", "place", "ranking"]) ?? index + 1;
+    const nestedTeam = teamObject(row);
+    const teamName = pick(nestedTeam, [
+      "internationalName", "displayName", "name", "teamName", "shortName", "abbreviation",
+    ]) ?? pick(row, [
+      "teamName", "name", "clubName", "team_international_name", "team_name",
+      "team_display_name", "international_name",
+    ]);
+    const played = pick(row, ["played", "matchesPlayed", "gamesPlayed", "playedMatches", "matches_played"]);
+    const wins = pick(row, ["won", "wins", "matchesWon", "matches_won"]);
+    const draws = pick(row, ["drawn", "draws", "matchesDrawn", "matches_drawn"]);
+    const losses = pick(row, ["lost", "losses", "matchesLost", "matches_lost"]);
+    const goalsFor = pick(row, ["for", "goalsFor", "scored", "goalsScored", "goals_for"]);
+    const goalsAgainst = pick(row, ["against", "goalsAgainst", "conceded", "goalsConceded", "goals_against"]);
+    const difference = pick(row, ["goalDifference", "difference", "goalsDiff", "goal_difference"]);
+    const logoUrl = pick(nestedTeam, ["logoUrl", "crestUrl", "imageUrl", "logo", "crest"])
+      ?? pick(row, ["logoUrl", "crestUrl", "teamLogo", "team_logo_url", "team_logo"]);
+    const position = pick(row, ["rank", "position", "place", "ranking", "rankNumber"]) ?? index + 1;
+    const points = pick(row, ["points", "pts", "totalPoints", "total_points"]);
     return {
-      position: String(position), team: String(teamName ?? ""),
+      position: String(position),
+      team: String(teamName ?? ""),
       played: played == null ? "" : String(played),
-      wins: wins == null ? "" : String(wins), draws: draws == null ? "" : String(draws),
+      wins: wins == null ? "" : String(wins),
+      draws: draws == null ? "" : String(draws),
       losses: losses == null ? "" : String(losses),
       goalsFor: goalsFor == null ? "" : String(goalsFor),
       goalsAgainst: goalsAgainst == null ? "" : String(goalsAgainst),
       difference: difference == null ? "" : String(difference),
-      points: String(pick(row, ["points", "pts", "totalPoints"]) ?? ""),
+      points: points == null ? "" : String(points),
       logoUrl: typeof logoUrl === "string" && /^https:\/\//.test(logoUrl) ? logoUrl : null,
-      teamCode: String(pick(team, ["id", "idTeam", "teamId", "uefaId"]) ?? ""),
+      teamCode: String(pick(nestedTeam, ["id", "idTeam", "teamId", "uefaId", "teamCode"]) ?? ""),
       qualification: String(pick(row, ["qualification", "qualificationLabel", "status"]) ?? ""),
     };
   }).filter((row) => row.team && row.position);
 }
 
+function findEspnEntries(value: any, depth = 0): any[] {
+  if (depth > 10 || value == null || typeof value !== "object") return [];
+  if (!Array.isArray(value) && Array.isArray(value.entries) &&
+      value.entries.some((entry: any) => entry?.team && Array.isArray(entry.stats))) {
+    return value.entries;
+  }
+  for (const child of Object.values(value)) {
+    const found = findEspnEntries(child, depth + 1);
+    if (found.length) return found;
+  }
+  return [];
+}
+
+function mapEspnRows(payload: any): StandingRow[] {
+  const entries = findEspnEntries(payload);
+  return entries.map((entry: any, index: number) => {
+    const team = entry.team ?? {};
+    const stats = Object.fromEntries((entry.stats ?? []).map((stat: any) => [
+      stat.name, stat.value ?? stat.displayValue,
+    ]));
+    const logoUrl = team.logos?.[0]?.href;
+    return {
+      position: String(stats.rank ?? entry.note?.rank ?? index + 1),
+      team: String(team.displayName ?? team.name ?? ""),
+      played: String(stats.gamesPlayed ?? ""),
+      wins: String(stats.wins ?? ""),
+      draws: String(stats.ties ?? ""),
+      losses: String(stats.losses ?? ""),
+      goalsFor: String(stats.pointsFor ?? ""),
+      goalsAgainst: String(stats.pointsAgainst ?? ""),
+      difference: String(stats.pointDifferential ?? ""),
+      points: String(stats.points ?? ""),
+      logoUrl: typeof logoUrl === "string" && logoUrl.startsWith("https://") ? logoUrl : null,
+      teamCode: String(team.abbreviation ?? ""),
+      qualification: String(entry.note?.description ?? ""),
+    };
+  }).filter((row: StandingRow) => row.team && row.position);
+}
+
 async function fetchUefaCompetition(competitionId: number, name: string) {
+  // Official UEFA standings feed. seasonYear is the ending year of the season.
   const url = `https://standings.uefa.com/v1/standings?competitionId=${competitionId}&seasonYear=${SEASON_END}`;
-  const payload = await fetchJson(url, { Origin: "https://www.uefa.com", Referer: "https://www.uefa.com/" });
+  const payload = await fetchJson(url, {
+    Origin: "https://www.uefa.com",
+    Referer: "https://www.uefa.com/uefaeuropaleague/standings/",
+  });
   const standings = mapUefaRows(payload);
-  if (standings.length < 20) throw new Error(`UEFA ${name}: αναμενόταν πλήρης βαθμολογία, βρέθηκαν ${standings.length} ομάδες.`);
+  if (standings.length !== 36) {
+    throw new Error(`UEFA ${name}: αναμένονταν 36 ομάδες από την επίσημη βαθμολογία, βρέθηκαν ${standings.length}.`);
+  }
   return {
     name, sport: "football", season: `${SEASON_START}-${SEASON_END}`,
     source: "https://www.uefa.com/uefaeuropaleague/standings/",
@@ -105,8 +167,30 @@ async function fetchUefaCompetition(competitionId: number, name: string) {
 }
 
 async function fetchUefaForOlympiacos() {
-  // The requested source is specifically the official UEFA Europa League table.
-  return await fetchUefaCompetition(3, "UEFA Europa League");
+  try {
+    return await fetchUefaCompetition(3, "UEFA Europa League");
+  } catch (uefaError) {
+    console.error("UEFA official source failed. Trying ESPN:", uefaError);
+    const espnUrl =
+      `https://site.api.espn.com/apis/v2/sports/soccer/uefa.europa/standings?season=${SEASON_START}`;
+    const payload = await fetchJson(espnUrl, {}, 25000);
+    const standings = mapEspnRows(payload);
+    const olympiacos = standings.some((row) => normalize(row.team).includes("olympiacos"));
+    if (standings.length !== 36 || !olympiacos) {
+      throw new Error(
+        `Ελλιπής βαθμολογία ESPN: ${standings.length}/36 ομάδες. Ολυμπιακός: ${olympiacos ? "ΝΑΙ" : "ΟΧΙ"}.`,
+      );
+    }
+    return {
+      name: "UEFA Europa League",
+      sport: "football",
+      season: `${SEASON_START}-${SEASON_END}`,
+      source: "https://www.espn.com/soccer/standings/_/league/uefa.europa",
+      sourceApi: espnUrl,
+      totalTeams: standings.length,
+      standings,
+    };
+  }
 }
 
 async function fetchSuperLeague() {
@@ -127,70 +211,111 @@ async function fetchSuperLeague() {
   return { name: "Stoiximan Super League", sport: "football", season: `${SEASON_START}-${SEASON_END}`, source: url, totalTeams: standings.length, standings };
 }
 
-async function fetchEuroLeague() {
-  // The official EuroLeague standings page is backed by EuroLeague's
-  // Competition Engine feed. Use its round standings endpoint (v2), which
-  // includes the official club crests in each standings row.
-  const base = "https://api-live.euroleague.net";
-  const seasonCode = `E${SEASON_START}`;
-  const officialPage = "https://www.euroleaguebasketball.net/en/euroleague/standings/";
-
-  const roundsPayload = await fetchJson(`${base}/v2/competitions/E/seasons/${seasonCode}/rounds`);
-  const roundObjects = arraysDeep(roundsPayload).flat();
-  const roundNumbers = roundObjects
-    .map((r: any) => Number(pick(r, ["round", "round_number", "roundNumber", "code"])))
-    .filter((n) => Number.isInteger(n) && n > 0);
-  const maxRound = roundNumbers.length ? Math.max(...roundNumbers) : 1;
-
-  let payload: any;
-  let usedRound = maxRound;
-  let lastError: unknown;
-  for (let round = maxRound; round >= 1; round--) {
-    try {
-      payload = await fetchJson(`${base}/v2/competitions/E/seasons/${seasonCode}/rounds/${round}/standings`);
-      usedRound = round;
-      break;
-    } catch (error) {
-      lastError = error;
-    }
+function find365SeasonNum(value: any, depth = 0): number | undefined {
+  if (depth > 8 || value == null || typeof value !== "object") return undefined;
+  if (!Array.isArray(value)) {
+    const direct = value.currentSeasonNum ?? value.seasonNum;
+    if (Number.isFinite(Number(direct)) && Number(direct) > 0) return Number(direct);
   }
-  if (!payload) throw new Error(`Δεν ήταν δυνατή η λήψη της επίσημης βαθμολογίας EuroLeague: ${String(lastError ?? "άγνωστο σφάλμα")}`);
+  for (const child of Object.values(value)) {
+    const found = find365SeasonNum(child, depth + 1);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
 
-  const candidates = arraysDeep(payload).filter((rows) =>
-    rows.some((row) => pick(row, ["club_name", "clubName", "teamName"]) !== undefined)
-  );
-  candidates.sort((a, b) => b.length - a.length);
-  const rows = candidates[0] ?? [];
+function find365StandingsRows(value: any, depth = 0): any[] {
+  if (depth > 10 || value == null || typeof value !== "object") return [];
+  if (!Array.isArray(value) && Array.isArray(value.rows) && value.rows.length &&
+      value.rows.some((row: any) => row?.competitor || row?.team || row?.entity)) {
+    return value.rows;
+  }
+  for (const child of Object.values(value)) {
+    const found = find365StandingsRows(child, depth + 1);
+    if (found.length) return found;
+  }
+  return [];
+}
 
+async function fetchEuroLeague() {
+  // 365Scores public web feed. Competition ID 569 is taken from the
+  // supplied EuroLeague standings URL. Resolve the current season dynamically.
+  const base = "https://webws.365scores.com/web";
+  const common = new URLSearchParams({
+    appTypeId: "5",
+    langId: "1",
+    timezoneName: "Europe/Athens",
+  });
+  const competitionId = 569;
+  const competitionUrl = `${base}/competitions/?${common.toString()}&competitions=${competitionId}&withSeasons=true`;
+  let seasonNum: number | undefined;
+  try {
+    const competitionPayload = await fetchJson(competitionUrl, {
+      Origin: "https://www.365scores.com",
+      Referer: "https://www.365scores.com/",
+      "Accept-Language": "el-GR,el;q=0.9,en;q=0.8",
+    }, 20000);
+    seasonNum = find365SeasonNum(competitionPayload);
+  } catch (error) {
+    console.warn("365Scores competition metadata unavailable; using current season fallback:", error);
+  }
+  // 2026-27 is season 26 in 365Scores' season numbering.
+  seasonNum ??= SEASON_START % 100;
+
+  const standingsParams = new URLSearchParams(common);
+  standingsParams.set("competitions", String(competitionId));
+  standingsParams.set("live", "false");
+  standingsParams.set("isPreview", "true");
+  standingsParams.set("stageNum", "1");
+  standingsParams.set("seasonNum", String(seasonNum));
+  const url = `${base}/standings/?${standingsParams.toString()}`;
+  const payload = await fetchJson(url, {
+    Origin: "https://www.365scores.com",
+    Referer: "https://www.365scores.com/",
+    "Accept-Language": "el-GR,el;q=0.9,en;q=0.8",
+  }, 25000);
+
+  const rows = find365StandingsRows(payload);
   const standings: StandingRow[] = rows.map((row: any, index: number) => {
-    const team = String(pick(row, ["club_name", "clubName", "teamName"]) ?? "");
-    const played = pick(row, ["games_played", "gamesPlayed"]);
-    const wins = pick(row, ["games_won", "gamesWon"]);
-    const losses = pick(row, ["games_lost", "gamesLost"]);
-    const logoUrl = pick(row, ["club_images_crest", "images_crest", "team_image_url", "logoUrl"]);
+    const competitor = row?.competitor ?? row?.team ?? row?.entity ?? {};
+    const played = pick(row, ["gamesPlayed", "played", "matches", "games"]);
+    const wins = pick(row, ["gamesWon", "wins", "won"]);
+    const draws = pick(row, ["gamesEven", "draws", "ties"]);
+    const losses = pick(row, ["gamesLost", "losses", "lost"]);
+    const pointsFor = pick(row, ["pointsFor", "scoreFor", "scoresFor", "basketPointsFor"]);
+    const pointsAgainst = pick(row, ["pointsAgainst", "scoreAgainst", "scoresAgainst", "basketPointsAgainst"]);
+    const difference = Number.isFinite(Number(pointsFor)) && Number.isFinite(Number(pointsAgainst))
+      ? String(Number(pointsFor) - Number(pointsAgainst))
+      : String(pick(row, ["ratio", "difference", "pointDifference"]) ?? "");
+    const logo = pick(competitor, ["logoUrl", "imageUrl", "logo", "image"]);
     return {
-      position: String(pick(row, ["position", "rank"]) ?? index + 1),
-      team,
+      position: String(pick(row, ["position", "rank", "place", "ranking"]) ?? index + 1),
+      team: String(pick(competitor, ["name", "shortName", "displayName"]) ?? pick(row, ["competitorName", "teamName", "name"]) ?? ""),
+      points: String(pick(row, ["points", "tablePoints", "standingPoints"]) ?? ""),
       played: played == null ? "" : String(played),
       wins: wins == null ? "" : String(wins),
+      draws: draws == null ? "" : String(draws),
       losses: losses == null ? "" : String(losses),
-      points: String(Number(wins ?? 0) * 2 + Number(losses ?? 0)),
-      difference: String(pick(row, ["points_difference", "pointsDifference"]) ?? "—"),
-      logoUrl: typeof logoUrl === "string" && /^https:\/\//.test(logoUrl) ? logoUrl : null,
-      teamCode: String(pick(row, ["club_code", "clubCode"]) ?? ""),
+      pointsFor: pointsFor == null ? "" : String(pointsFor),
+      pointsAgainst: pointsAgainst == null ? "" : String(pointsAgainst),
+      difference,
+      teamCode: String(pick(competitor, ["id", "shortCode", "code"]) ?? ""),
+      logoUrl: typeof logo === "string" && /^https:\/\//.test(logo) ? logo : null,
     };
-  }).filter((row) => row.team);
+  }).filter((row) => row.team && row.position);
 
-  if (standings.length < 10) {
-    throw new Error(`Ελλιπής επίσημη βαθμολογία EuroLeague: ${standings.length} ομάδες.`);
+  const olympiacos = standings.some((row) => normalize(row.team).includes("olympiacos"));
+  if (standings.length !== 20 || !olympiacos) {
+    throw new Error(`Ελλιπής βαθμολογία 365Scores EuroLeague: ${standings.length}/20 ομάδες. Ολυμπιακός: ${olympiacos ? "ΝΑΙ" : "ΟΧΙ"}. Season: ${seasonNum}.`);
   }
 
   return {
     name: "EuroLeague",
     sport: "basketball",
     season: `${SEASON_START}-${SEASON_END}`,
-    source: officialPage,
-    sourceApi: `${base}/v2/competitions/E/seasons/${seasonCode}/rounds/${usedRound}/standings`,
+    source: "https://www.365scores.com/basketball/league/euroleague-569/standings",
+    sourceApi: url,
+    seasonNum,
     totalTeams: standings.length,
     standings,
   };
