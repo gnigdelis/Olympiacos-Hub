@@ -1207,7 +1207,7 @@ function App() {
           if (flashscoreData?.success && Array.isArray(flashscoreData.matches)) {
             flashscoreMatches = flashscoreData.matches
               .filter((match) => /olympiac|olympiak/i.test(match.home) || /olympiac|olympiak/i.test(match.away))
-              .map((match, index) => {
+              .map((match, index): DisplayMatch | null => {
                 const formatted = formatBasketballMatch({
                   home: match.home,
                   away: match.away,
@@ -1364,7 +1364,7 @@ function App() {
           if (result?.success && Array.isArray(result.matches)) {
             const fresh = result.matches
               .filter((match) => /olympiac|olympiak/i.test(match.home) || /olympiac|olympiak/i.test(match.away))
-              .map((match, index) => {
+              .map((match, index): DisplayMatch | null => {
                 const formatted = formatBasketballMatch({
                   home: match.home,
                   away: match.away,
