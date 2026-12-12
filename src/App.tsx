@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState } from "react";
 import {
   Home, CircleDot, CalendarDays, Trophy, History, Newspaper,
@@ -759,7 +758,9 @@ async function loadAdditionalOlympiacosMatches(): Promise<DisplayMatch[]> {
 
   const sportsDbMatches = Array.from(events.values())
     .map(formatCupEvent)
-    .filter((match): match is DisplayMatch => match !== null);
+    .filter((match): match is DisplayMatch => match !== null)
+    // Κρατάμε μόνο αγώνες στους οποίους συμμετέχει ο Ολυμπιακός.
+    .filter((match) => isOlympiacosTeam(match.home) || isOlympiacosTeam(match.away));
 
   // TheSportsDB remains responsible for the Greek Cup and upcoming fixtures.
   // ESPN adds completed European matches from all three UEFA competitions.
@@ -1486,7 +1487,7 @@ function App() {
                    activePage === "Πρόγραμμα" ? "Όλοι οι επερχόμενοι αγώνες ποδοσφαίρου και μπάσκετ σε χρονολογική σειρά." :
                    activePage === "Αποτελέσματα" ? "Τα πιο πρόσφατα ολοκληρωμένα παιχνίδια των δύο ομάδων." :
                    activePage === "Ιστορικό" ? "Αναζήτησε προηγούμενους αγώνες ανά αντίπαλο ή διοργάνωση." :
-                   activePage === "Βαθμολογίες" ? "Βαθμολογίες Super League, Κυπέλλου Ελλάδας, Europa League, GBL και EuroLeague." :
+                   activePage === "Βαθμολογίες" ? "Βαθμολογίες Super League, ευρωπαϊκών διοργανώσεων UEFA, GBL και EuroLeague." :
                    "Οι ρυθμίσεις και οι ειδοποιήσεις του Olympiacos Hub."}
                 </p>
               </div>
@@ -1496,16 +1497,12 @@ function App() {
             {activePage === "Βαθμολογίες" ? (
               <div className="standings-page-grid">
                 <StandingsTable title="Stoiximan Super League" data={standingsData.football?.data ?? null} loading={standingsLoading} error={standingsData.football?.error ?? standingsError} />
-                <div className="panel cup-info-card">
-                  <div className="panel-heading"><h2><Trophy /> Κύπελλο Ελλάδας • Ποδόσφαιρο</h2><span className="season-label">2026–27</span></div>
                   <p>Διοργάνωση νοκ-άουτ. Δεν υπάρχει ενιαίος πίνακας βαθμολογίας.</p>
                   <p>Οι αγώνες Κυπέλλου εμφανίζονται στο Πρόγραμμα και στα Αποτελέσματα όταν είναι διαθέσιμα από την πηγή δεδομένων.</p>
                 </div>
                 <StandingsTable title={standingsData.uefa?.data?.name ?? "Ευρωπαϊκή Διοργάνωση UEFA"} data={standingsData.uefa?.data ?? null} loading={standingsLoading} error={standingsData.uefa?.error ?? standingsError} />
                 <StandingsTable title="Stoiximan GBL" data={standingsData.gbl?.data ?? null} loading={standingsLoading} error={standingsData.gbl?.error ?? standingsError} />
                 <StandingsTable title="EuroLeague" data={standingsData.euroleague?.data ?? null} loading={standingsLoading} error={standingsData.euroleague?.error ?? standingsError} />
-                <div className="panel cup-info-card">
-                  <div className="panel-heading"><h2><Trophy /> Κύπελλο Ελλάδας • Μπάσκετ</h2><span className="season-label">2026–27</span></div>
                   <p>Διοργάνωση νοκ-άουτ. Δεν υπάρχει ενιαίος πίνακας βαθμολογίας.</p>
                   <p>Το επίσημο πρόγραμμα και οι φάσεις δημοσιεύονται από την Ελληνική Ομοσπονδία Καλαθοσφαίρισης.</p>
                   <a href="https://www.basket.gr/slider/kypello-andron-to-programma-ton-agon/186172/" target="_blank" rel="noreferrer">Πρόγραμμα Κυπέλλου Ανδρών στην ΕΟΚ <ArrowUpRight size={14} /></a>
