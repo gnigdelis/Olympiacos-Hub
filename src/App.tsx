@@ -1965,17 +1965,17 @@ function App() {
             <div className="score-content">
               <div className="last-match">
                 <span className="muted-label">ΤΕΛΕΥΤΑΙΟΣ ΑΓΩΝΑΣ</span>
-                <div className="teams-score">
-                  <div className="team">
+                <div className="teams-score" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)", alignItems: "center", columnGap: 12 }}>
+                  <div className="team" style={{ minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
                     <TeamBadge name="Olympiacos" />
                     <strong>Ολυμπιακός</strong>
                   </div>
-                  <div className="score-number">
+                  <div className="score-number" style={{ justifySelf: "center", textAlign: "center", whiteSpace: "nowrap", minWidth: 72 }}> 
                     {lastFootballMatch
                       ? `${olympiacosScore} : ${opponentScore}`
                       : "— : —"}
                   </div>
-                  <div className="team">
+                  <div className="team" style={{ minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
                     <TeamBadge name={lastOpponent} />
                     <strong>{lastOpponent}</strong>
                   </div>
@@ -2014,8 +2014,8 @@ function App() {
             <div className="score-content">
               <div className="last-match">
                 <span className="muted-label">ΤΕΛΕΥΤΑΙΟΣ ΑΓΩΝΑΣ</span>
-                <div className="teams-score">
-                  <div className="team">
+                <div className="teams-score" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)", alignItems: "center", columnGap: 12 }}>
+                  <div className="team" style={{ minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
                     <MatchTeamBadge
                       name="Ολυμπιακός"
                       logo={lastBasketballMatch
@@ -2024,12 +2024,12 @@ function App() {
                     />
                     <strong>Ολυμπιακός</strong>
                   </div>
-                  <div className="score-number">
+                  <div className="score-number" style={{ justifySelf: "center", textAlign: "center", whiteSpace: "nowrap", minWidth: 72 }}> 
                     {lastBasketballMatch
                       ? `${basketballOlympiacosScore} : ${basketballOpponentScore}`
                       : "— : —"}
                   </div>
-                  <div className="team">
+                  <div className="team" style={{ minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
                     <MatchTeamBadge
                       name={lastBasketballOpponent}
                       logo={lastBasketballMatch
