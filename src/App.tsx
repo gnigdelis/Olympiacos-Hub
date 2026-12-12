@@ -3,7 +3,7 @@ import {
   Home, CircleDot, CalendarDays, Trophy, History, Newspaper,
   ChartNoAxesColumn, Search, UserCircle,
   ChevronRight, Clock, ArrowUpRight, Basketball,
-  CheckCircle2, Menu, X, Flame
+  CheckCircle2, Menu, X, Flame, Tv, RefreshCw
 } from "lucide-react";
 import "./App.css";
 import "./competition-logos.css";
@@ -133,6 +133,13 @@ type StandingsResponse = {
   };
 };
 
+type TvBroadcast = {
+  id?: string | number; title?: string; scheduleDate?: string; description?: string;
+  channel?: { name?: string }; tags?: Array<{ name?: string; displayName?: string }>;
+  isLive?: boolean; timeView?: string; dateView?: string;
+};
+type TvBroadcastResponse = { success?: boolean; source?: string; date?: string; data?: TvBroadcast[]; error?: string };
+
 type NewsItem = {
   id: string;
   title: string;
@@ -174,6 +181,7 @@ const navItems = [
   { name: "Βαθμολογίες", icon: ChartNoAxesColumn },
   { name: "Ιστορικό", icon: History },
   { name: "Νέα & Μεταγραφές", icon: Newspaper },
+  { name: "Τηλεοπτικό Πρόγραμμα", icon: Tv },
 ];
 
 const localTeamBadges: Record<string, string> = {
@@ -903,6 +911,17 @@ function App() {
   const [basketballLoading, setBasketballLoading] = useState(true);
   const [basketballError, setBasketballError] = useState("");
 
+  const [tvDate, setTvDate] = useState(() => {
+    const now = new Date();
+    return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  });
+  const [tvFilter, setTvFilter] = useState("Όλα");
+  const [tvItems, setTvItems] = useState<TvBroadcast[]>([]);
+  const [tvLoading, setTvLoading] = useState(false);
+  const [tvError, setTvError] = useState("");
+  const [tvUpdatedAt, setTvUpdatedAt] = useState<Date | null>(null);
+  const [tvReload, setTvReload] = useState(0);
+
   const [newsItems, setNewsItems] = useState<NewsItem[]>([]);
   const [newsLoading, setNewsLoading] = useState(true);
   const [newsError, setNewsError] = useState("");
@@ -910,29 +929,6 @@ function App() {
   const [standingsLoading, setStandingsLoading] = useState(true);
   const [standingsError, setStandingsError] = useState("");
   const [liveUpdatedAt, setLiveUpdatedAt] = useState<Date | null>(null);
-  const [demoMode, setDemoMode] = useState(false);
-  const [demoTick, setDemoTick] = useState(0);
-
-  // Το Demo Mode ενεργοποιείται/απενεργοποιείται με Ctrl + Shift + D.
-  useEffect(() => {
-    const handleDemoShortcut = (event: KeyboardEvent) => {
-      if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "d") {
-        event.preventDefault();
-        setDemoMode((current) => !current);
-      }
-    };
-    window.addEventListener("keydown", handleDemoShortcut);
-    return () => window.removeEventListener("keydown", handleDemoShortcut);
-  }, []);
-
-  useEffect(() => {
-    if (!demoMode) return;
-    const intervalId = window.setInterval(() => {
-      setDemoTick((current) => current + 1);
-    }, 5000);
-    return () => window.clearInterval(intervalId);
-  }, [demoMode]);
-
 
   useEffect(() => {
     let cancelled = false;
@@ -992,6 +988,38 @@ function App() {
     void loadStandings();
     return () => { cancelled = true; };
   }, []);
+
+  useEffect(() => {
+    if (activePage !== "Τηλεοπτικό Πρόγραμμα") return;
+    let cancelled = false;
+    async function loadTvProgram() {
+      try {
+        setTvLoading(true); setTvError("");
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
+        let accessToken = sessionData.session?.access_token;
+        if (!accessToken) {
+          const { data, error } = await supabase.auth.signInAnonymously();
+          if (error) throw error;
+          if (!data.session) throw new Error("Δεν δημιουργήθηκε ανώνυμη συνεδρία Supabase.");
+          accessToken = data.session.access_token;
+        }
+        const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+        const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+        if (!supabaseUrl || !publishableKey) throw new Error("Λείπουν οι ρυθμίσεις Supabase.");
+        const response = await fetch(`${supabaseUrl}/functions/v1/tv-broadcasts?date=${encodeURIComponent(tvDate)}`, {
+          method: "GET", headers: { apikey: publishableKey, Authorization: `Bearer ${accessToken}` }
+        });
+        const result = await response.json() as TvBroadcastResponse;
+        if (!response.ok || !result.success || !Array.isArray(result.data)) throw new Error(result.error || `Αποτυχία φόρτωσης SPORT24 (HTTP ${response.status}).`);
+        if (!cancelled) { setTvItems(result.data); setTvUpdatedAt(new Date()); }
+      } catch (error) {
+        if (!cancelled) { setTvError(error instanceof Error ? error.message : "Δεν ήταν δυνατή η φόρτωση του τηλεοπτικού προγράμματος."); setTvItems([]); }
+      } finally { if (!cancelled) setTvLoading(false); }
+    }
+    void loadTvProgram();
+    return () => { cancelled = true; };
+  }, [activePage, tvDate, tvReload]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1369,15 +1397,14 @@ function App() {
               .map(formatMatch);
             if (fresh.length) {
               setFootballMatches((current) => {
-                const merged = new Map(current.map((match) => [
+                const updates = new Map(fresh.map((match) => [
                   `${Math.round(match.timestamp / 60000)}-${normalizeTeamName(match.home)}-${normalizeTeamName(match.away)}`,
                   match,
                 ]));
-                for (const match of fresh) {
-                  const key = `${Math.round(match.timestamp / 60000)}-${normalizeTeamName(match.home)}-${normalizeTeamName(match.away)}`;
-                  merged.set(key, match);
-                }
-                return Array.from(merged.values()).sort((a, b) => a.timestamp - b.timestamp);
+                return current.map((existing) => {
+                  const key = `${Math.round(existing.timestamp / 60000)}-${normalizeTeamName(existing.home)}-${normalizeTeamName(existing.away)}`;
+                  return updates.get(key) ?? existing;
+                });
               });
             }
           }
@@ -1414,15 +1441,14 @@ function App() {
 
             if (fresh.length) {
               setBasketballMatches((current) => {
-                const merged = new Map(current.map((match) => [
+                const updates = new Map(fresh.map((match) => [
                   `${Math.round(match.timestamp / 60000)}-${normalizeTeamName(match.home)}-${normalizeTeamName(match.away)}`,
                   match,
                 ]));
-                for (const match of fresh) {
-                  const key = `${Math.round(match.timestamp / 60000)}-${normalizeTeamName(match.home)}-${normalizeTeamName(match.away)}`;
-                  merged.set(key, match);
-                }
-                return Array.from(merged.values()).sort((a, b) => a.timestamp - b.timestamp);
+                return current.map((existing) => {
+                  const key = `${Math.round(existing.timestamp / 60000)}-${normalizeTeamName(existing.home)}-${normalizeTeamName(existing.away)}`;
+                  return updates.get(key) ?? existing;
+                });
               });
             }
           }
@@ -1449,67 +1475,20 @@ function App() {
   }, []);
 
   const now = Date.now();
-  const demoDate = new Date(now - 22 * 60 * 1000);
-  const demoDay = new Intl.DateTimeFormat("el-GR", {
-    timeZone: "Europe/Athens", weekday: "short",
-  }).format(demoDate).replace(".", "").toUpperCase();
-  const demoDateLabel = new Intl.DateTimeFormat("el-GR", {
-    timeZone: "Europe/Athens", day: "2-digit", month: "2-digit",
-  }).format(demoDate);
-  const demoFootballMatch: DisplayMatch = {
-    id: "demo-football-live",
-    day: demoDay,
-    date: demoDateLabel,
-    competition: "UEFA Europa League",
-    home: "Ολυμπιακός",
-    away: "NK Celje",
-    time: "21:00",
-    sport: "Ποδόσφαιρο",
-    icon: "⚽",
-    timestamp: demoDate.getTime(),
-    status: "in_progress",
-    statusDetail: "1ο Ημίχρονο",
-    period: "1ο Ημίχρονο",
-    clock: `${22 + demoTick}'`,
-    homeScore: 1 + Math.floor(demoTick / 4),
-    awayScore: 0,
-  };
-  const demoBasketballMatch: DisplayMatch = {
-    id: "demo-basketball-live",
-    day: demoDay,
-    date: demoDateLabel,
-    competition: "EuroLeague",
-    home: "Ολυμπιακός",
-    away: "Παναθηναϊκός",
-    time: "21:15",
-    sport: "Μπάσκετ",
-    icon: "🏀",
-    timestamp: demoDate.getTime(),
-    status: "in_progress",
-    statusDetail: "3ο Δεκάλεπτο",
-    period: "3ο Δεκάλεπτο",
-    clock: `${Math.max(0, 10 - Math.floor(demoTick / 2))}:00`,
-    homeScore: 68 + demoTick,
-    awayScore: 61 + Math.floor(demoTick / 2),
-  };
-  // Τα δοκιμαστικά δεδομένα αντικαθιστούν μόνο την προβολή. Δεν γράφονται
-  // στα πραγματικά state arrays και δεν αποστέλλονται σε καμία υπηρεσία.
-  const displayedFootballMatches = demoMode ? [demoFootballMatch] : footballMatches;
-  const displayedBasketballMatches = demoMode ? [demoBasketballMatch] : basketballMatches;
 
   const upcomingFootballMatches = useMemo(
     () =>
-      displayedFootballMatches.filter(
+      footballMatches.filter(
         (match) =>
           (match.timestamp >= now || isLiveMatch(match)) &&
           !isCompletedMatch(match, now)
       ),
-    [displayedFootballMatches, now]
+    [footballMatches, now]
   );
 
   const completedFootballMatches = useMemo(
     () =>
-      displayedFootballMatches
+      footballMatches
         .filter(
           (match) =>
             isCompletedMatch(match, now) &&
@@ -1518,20 +1497,20 @@ function App() {
             (isOlympiacosTeam(match.home) || isOlympiacosTeam(match.away))
         )
         .sort((a, b) => b.timestamp - a.timestamp),
-    [displayedFootballMatches, now]
+    [footballMatches, now]
   );
 
   const upcomingBasketballMatches = useMemo(
     () =>
-      displayedBasketballMatches.filter(
+      basketballMatches.filter(
         (match) => (match.timestamp >= now || isLiveMatch(match)) && !isCompletedMatch(match, now)
       ),
-    [displayedBasketballMatches, now]
+    [basketballMatches, now]
   );
 
   const completedBasketballMatches = useMemo(
     () =>
-      displayedBasketballMatches
+      basketballMatches
         .filter(
           (match) =>
             isCompletedMatch(match, now) &&
@@ -1539,7 +1518,7 @@ function App() {
             match.awayScore !== null
         )
         .sort((a, b) => b.timestamp - a.timestamp),
-    [displayedBasketballMatches, now]
+    [basketballMatches, now]
   );
 
   const allUpcomingMatches = useMemo(
@@ -1557,7 +1536,7 @@ function App() {
   );
 
   const nextFootballMatch = upcomingFootballMatches[0];
-  const lastFootballMatch = demoMode ? demoFootballMatch : completedFootballMatches[0];
+  const lastFootballMatch = completedFootballMatches[0];
   const olympiacosWasHome = lastFootballMatch
     ? isOlympiacosTeam(lastFootballMatch.home)
     : true;
@@ -1577,7 +1556,7 @@ function App() {
       : lastFootballMatch.homeScore
     : null;
 
-  const lastBasketballMatch = demoMode ? demoBasketballMatch : completedBasketballMatches[0];
+  const lastBasketballMatch = completedBasketballMatches[0];
   const nextBasketballMatch = upcomingBasketballMatches[0];
   const basketballOlympiacosWasHome = lastBasketballMatch
     ? isOlympiacosTeam(lastBasketballMatch.home)
@@ -1684,38 +1663,9 @@ function App() {
           <button className="mobile-menu" onClick={() => setMobileMenu(true)}><Menu /></button>
           <div className="breadcrumb">OLYMPIACOS <span>/</span> {activePage.toUpperCase()}</div>
           <div className="header-actions">
-            {demoMode && (
-              <button
-                type="button"
-                className="text-link"
-                onClick={() => setDemoMode(false)}
-                title="Απενεργοποίηση δοκιμαστικής λειτουργίας"
-                style={{ color: "#ff334f", fontWeight: 800 }}
-              >
-                ● DEMO LIVE · Απενεργοποίηση
-              </button>
-            )}
             <button className="icon-button" aria-label="Προφίλ"><UserCircle size={23} /></button>
           </div>
         </header>
-
-        {demoMode && (
-          <div
-            role="status"
-            style={{
-              margin: "10px 24px 0",
-              padding: "10px 14px",
-              border: "1px solid rgba(255, 51, 79, .55)",
-              borderRadius: 8,
-              background: "rgba(120, 0, 20, .22)",
-              color: "#ff6678",
-              fontWeight: 700,
-              fontSize: 13,
-            }}
-          >
-            ΔΟΚΙΜΑΣΤΙΚΗ ΛΕΙΤΟΥΡΓΙΑ — Τα σκορ και τα χρονόμετρα είναι εικονικά. Τα πραγματικά δεδομένα δεν αλλάζουν.
-          </div>
-        )}
 
         <section className="hero">
           <div className="hero-content">
@@ -1738,6 +1688,7 @@ function App() {
                    activePage === "Αποτελέσματα" ? "Αποτελέσματα" :
                    activePage === "Ιστορικό" ? "Ιστορικό αγώνων" :
                    activePage === "Βαθμολογίες" ? "Βαθμολογίες" :
+                   activePage === "Τηλεοπτικό Πρόγραμμα" ? "Τηλεοπτικό Πρόγραμμα" :
                    activePage}
                 </h1>
                 <p>
@@ -1747,6 +1698,7 @@ function App() {
                    activePage === "Αποτελέσματα" ? "Τα πιο πρόσφατα ολοκληρωμένα παιχνίδια των δύο ομάδων." :
                    activePage === "Ιστορικό" ? "Αναζήτησε προηγούμενους αγώνες ανά αντίπαλο ή διοργάνωση." :
                    activePage === "Βαθμολογίες" ? "Βαθμολογίες Super League, ευρωπαϊκών διοργανώσεων UEFA, GBL και EuroLeague." :
+                   activePage === "Τηλεοπτικό Πρόγραμμα" ? "Οι αθλητικές τηλεοπτικές μεταδόσεις της ημέρας από το SPORT24." :
                    "Οι ρυθμίσεις και οι ειδοποιήσεις του Olympiacos Hub."}
                 </p>
               </div>
@@ -1931,6 +1883,42 @@ function App() {
               </>
             )}
           </section>
+        ) : activePage === "Τηλεοπτικό Πρόγραμμα" ? (
+          <section className="panel tv-program-panel" style={{ marginTop: 24 }}>
+            <style>{`.tv-program-panel{overflow:hidden}.tv-program-controls{display:flex;flex-wrap:wrap;align-items:end;gap:12px;padding:14px 0 18px}.tv-date-control{display:flex;flex-direction:column;gap:6px;color:#aab3c0;font-size:11px;font-weight:700}.tv-date-control input{color:#f4f6fa;background:#20262e;border:1px solid #3a424e;border-radius:8px;padding:9px 10px;font:inherit}.tv-filter-tabs{display:flex;flex-wrap:wrap;gap:6px}.tv-filter-tabs button,.tv-refresh-button{border:1px solid #343d49;border-radius:8px;padding:9px 12px;background:#20262e;color:#dce2ea;font:inherit;font-size:11px;font-weight:700;cursor:pointer}.tv-filter-tabs button.selected{background:#c90027;border-color:#e4002b;color:white}.tv-refresh-button{display:inline-flex;align-items:center;gap:7px}.tv-refresh-button:disabled{opacity:.55;cursor:wait}.tv-broadcast-list{display:flex;flex-direction:column}.tv-broadcast-row{display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;padding:15px 12px;border-top:1px solid #2a3038;align-items:start}.tv-broadcast-time{color:#ff6078;font-size:15px;font-weight:900;display:flex;flex-direction:column;gap:5px}.tv-broadcast-time strong{color:#ff334f;font-size:10px}.tv-broadcast-details{min-width:0}.tv-broadcast-details>strong{color:#f4f6fa;font-size:14px}.tv-broadcast-details p{color:#aeb8c5;font-size:11px;margin:5px 0;line-height:1.45}.tv-broadcast-meta{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:7px;color:#aeb8c5;font-size:11px}.tv-broadcast-meta b{color:#fff}.tv-broadcast-row.olympiacos-broadcast{background:rgba(201,0,39,.10);border-left:3px solid #e4002b}.tv-error{color:#ff8798}@media(max-width:620px){.tv-program-controls{align-items:stretch;flex-direction:column}.tv-filter-tabs button{padding:7px 9px}.tv-broadcast-row{grid-template-columns:54px minmax(0,1fr);gap:9px;padding:13px 6px}.tv-broadcast-details>strong{font-size:12px}}`}</style>
+            <div className="panel-heading tv-program-heading">
+              <h2><Tv /> Τηλεοπτικό Πρόγραμμα SPORT24</h2>
+              <span className="season-label">{tvLoading ? "Ενημέρωση..." : `${tvItems.length} μεταδόσεις`}</span>
+            </div>
+            <div className="tv-program-controls">
+              <label className="tv-date-control"><span>Ημερομηνία</span><input type="date" value={tvDate} onChange={(event) => setTvDate(event.target.value)} /></label>
+              <div className="tv-filter-tabs">
+                {["Όλα", "Ποδόσφαιρο", "Μπάσκετ", "Βόλεϊ", "Τένις", "Λοιπά"].map((item) => <button type="button" key={item} className={tvFilter === item ? "selected" : ""} onClick={() => setTvFilter(item)}>{item}</button>)}
+              </div>
+              <button type="button" className="tv-refresh-button" onClick={() => setTvReload((value) => value + 1)} disabled={tvLoading}><RefreshCw size={15} /> Ανανέωση</button>
+            </div>
+            {tvLoading && <div className="section-status">Φόρτωση τηλεοπτικού προγράμματος από το SPORT24...</div>}
+            {!tvLoading && tvError && <div className="section-status tv-error">{tvError}</div>}
+            {!tvLoading && !tvError && (() => {
+              const filtered = tvItems.filter((item) => {
+                if (tvFilter === "Όλα") return true;
+                const tagText = (item.tags ?? []).map((tag) => `${tag.name ?? ""} ${tag.displayName ?? ""}`).join(" ").toLowerCase();
+                if (tvFilter === "Λοιπά") return !/football|soccer|ποδόσφαιρο|basket|μπασκετ|volley|βόλεϊ|tennis|τένις/.test(tagText);
+                const terms: Record<string, string> = { "Ποδόσφαιρο": "football soccer ποδόσφαιρο", "Μπάσκετ": "basket basketball μπάσκετ", "Βόλεϊ": "volley volleyball βόλεϊ", "Τένις": "tennis τένις" };
+                return terms[tvFilter].split(" ").some((term) => tagText.includes(term));
+              }).sort((a, b) => (a.scheduleDate ?? "").localeCompare(b.scheduleDate ?? ""));
+              return filtered.length ? <div className="tv-broadcast-list">{filtered.map((item, index) => {
+                const competition = (item.tags ?? []).map((tag) => tag.displayName || tag.name).filter(Boolean).join(" • ");
+                const time = item.timeView || (item.scheduleDate ? new Date(item.scheduleDate).toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Athens" }) : "—");
+                const olympiacos = /ολυμπιακ|olympiac/i.test(item.title ?? "");
+                return <article className={`tv-broadcast-row ${olympiacos ? "olympiacos-broadcast" : ""}`} key={item.id ?? `${item.title}-${index}`}>
+                  <div className="tv-broadcast-time">{time}{item.isLive && <strong>● LIVE</strong>}</div>
+                  <div className="tv-broadcast-details"><strong>{item.title || "Αθλητική μετάδοση"}</strong>{item.description && <p>{item.description}</p>}<div className="tv-broadcast-meta">{competition && <span>{competition}</span>}{item.channel?.name && <b>{item.channel.name}</b>}</div></div>
+                </article>;
+              })}</div> : <div className="section-status">Δεν βρέθηκαν μεταδόσεις για τα συγκεκριμένα φίλτρα.</div>;
+            })()}
+            <div className="panel-footer">Πηγή: SPORT24 • {tvUpdatedAt ? `Τελευταία ενημέρωση ${tvUpdatedAt.toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit" })}` : "Οι ώρες εμφανίζονται όπως παρέχονται από την πηγή."}</div>
+          </section>
         ) : activePage === "Νέα & Μεταγραφές" ? (
           <section className="panel news-panel" style={{ marginTop: 24 }}>
             <div className="panel-heading">
@@ -1967,19 +1955,19 @@ function App() {
             <div className="score-content">
               <div className="last-match">
                 <span className="muted-label">ΤΕΛΕΥΤΑΙΟΣ ΑΓΩΝΑΣ</span>
-                <div className="teams-score" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)", alignItems: "center", columnGap: 10 }}>
-                  <div className="team" style={{ minWidth: 0, display: "flex", flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 7 }}>
-                    <TeamBadge name="Olympiacos" small />
-                    <strong style={{ whiteSpace: "nowrap" }}>Ολυμπιακός</strong>
+                <div className="teams-score">
+                  <div className="team">
+                    <TeamBadge name="Olympiacos" />
+                    <strong>Ολυμπιακός</strong>
                   </div>
-                  <div className="score-number" style={{ justifySelf: "center", textAlign: "center", whiteSpace: "nowrap", minWidth: 76 }}>
+                  <div className="score-number">
                     {lastFootballMatch
-                      ? `${olympiacosScore} - ${opponentScore}`
-                      : "— - —"}
+                      ? `${olympiacosScore} : ${opponentScore}`
+                      : "— : —"}
                   </div>
-                  <div className="team" style={{ minWidth: 0, display: "flex", flexDirection: "row", alignItems: "center", justifyContent: "flex-start", gap: 7 }}>
-                    <TeamBadge name={lastOpponent} small />
-                    <strong style={{ whiteSpace: "nowrap" }}>{lastOpponent}</strong>
+                  <div className="team">
+                    <TeamBadge name={lastOpponent} />
+                    <strong>{lastOpponent}</strong>
                   </div>
                 </div>
                 <span className="score-note">
@@ -2016,31 +2004,29 @@ function App() {
             <div className="score-content">
               <div className="last-match">
                 <span className="muted-label">ΤΕΛΕΥΤΑΙΟΣ ΑΓΩΝΑΣ</span>
-                <div className="teams-score" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)", alignItems: "center", columnGap: 10 }}>
-                  <div className="team" style={{ minWidth: 0, display: "flex", flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 7 }}>
+                <div className="teams-score">
+                  <div className="team">
                     <MatchTeamBadge
                       name="Ολυμπιακός"
                       logo={lastBasketballMatch
                         ? basketballOlympiacosWasHome ? lastBasketballMatch.homeLogo : lastBasketballMatch.awayLogo
                         : null}
-                      small
                     />
-                    <strong style={{ whiteSpace: "nowrap" }}>Ολυμπιακός</strong>
+                    <strong>Ολυμπιακός</strong>
                   </div>
-                  <div className="score-number" style={{ justifySelf: "center", textAlign: "center", whiteSpace: "nowrap", minWidth: 76 }}>
+                  <div className="score-number">
                     {lastBasketballMatch
-                      ? `${basketballOlympiacosScore} - ${basketballOpponentScore}`
-                      : "— - —"}
+                      ? `${basketballOlympiacosScore} : ${basketballOpponentScore}`
+                      : "— : —"}
                   </div>
-                  <div className="team" style={{ minWidth: 0, display: "flex", flexDirection: "row", alignItems: "center", justifyContent: "flex-start", gap: 7 }}>
+                  <div className="team">
                     <MatchTeamBadge
                       name={lastBasketballOpponent}
                       logo={lastBasketballMatch
                         ? basketballOlympiacosWasHome ? lastBasketballMatch.awayLogo : lastBasketballMatch.homeLogo
                         : null}
-                      small
                     />
-                    <strong style={{ whiteSpace: "nowrap" }}>{lastBasketballOpponent}</strong>
+                    <strong>{lastBasketballOpponent}</strong>
                   </div>
                 </div>
                 <span className="score-note">
@@ -2113,37 +2099,15 @@ function App() {
                   <div className="competition"><CompetitionLogo competition={match.competition} /><span className="competition-name">{match.competition}</span></div>
                   <div className="fixture-teams">
                     <span className="fixture-team"><MatchTeamBadge name={match.home} logo={match.homeLogo} small /><strong>{match.home}</strong></span>
-                    <span
-                      className={`fixture-separator ${isLiveMatch(match) ? "live-score-inline" : ""}`}
-                      style={isLiveMatch(match) ? {
-                        display: "inline-flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        minWidth: 58,
-                        color: "#ffffff",
-                        fontSize: 15,
-                        fontWeight: 900,
-                        whiteSpace: "nowrap",
-                      } : undefined}
-                    >
-                      {isLiveMatch(match) ? (
-                        <strong style={{ color: "#ffffff", fontWeight: 900 }}>{match.homeScore ?? "—"} - {match.awayScore ?? "—"}</strong>
-                      ) : "—"}
-                    </span>
+                    <span className="fixture-separator">—</span>
                     <span className="fixture-team"><MatchTeamBadge name={match.away} logo={match.awayLogo} small /><strong>{match.away}</strong></span>
                   </div>
-                  <div className="fixture-time" style={isLiveMatch(match) ? {
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "flex-end",
-                    justifyContent: "center",
-                    gap: 3,
-                  } : undefined}>
+                  <div className="fixture-time">
                     {isLiveMatch(match) ? (
-                      <>
-                        <strong style={{ color: "#ff334f", fontSize: 10, lineHeight: 1, whiteSpace: "nowrap" }}>● LIVE</strong>
-                        {match.clock && <small style={{ color: "#ffffff", fontSize: 10, fontWeight: 700, lineHeight: 1.1, whiteSpace: "nowrap" }}>{match.clock}</small>}
-                      </>
+                      <strong style={{ color: "#ff334f" }}>
+                        ● LIVE {match.homeScore ?? "—"} : {match.awayScore ?? "—"}
+                        {match.clock ? ` • ${match.clock}` : ""}
+                      </strong>
                     ) : (
                       <><Clock size={14} />{match.time}</>
                     )}
@@ -2231,12 +2195,7 @@ function App() {
           </>
         )}
 
-        <footer className="footer">
-          <span>OLYMPIACOS HUB</span>
-          <span>Προσωπική αθλητική πλατφόρμα • v1.0</span>
-          <span><CheckCircle2 size={13} /> Dashboard online</span>
-          <span style={{ opacity: 0.55, fontSize: 10 }}>Demo: Ctrl + Shift + D</span>
-        </footer>
+        <footer className="footer"><span>OLYMPIACOS HUB</span><span>Προσωπική αθλητική πλατφόρμα • v1.0</span><span><CheckCircle2 size={13} /> Dashboard online</span></footer>
       </main>
     </div>
   );
