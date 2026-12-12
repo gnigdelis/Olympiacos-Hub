@@ -40,6 +40,8 @@ type SportScoreMatch = {
   away_score?: number | string | null;
   status?: string | null;
   status_text?: string | null;
+  period?: string | null;
+  clock?: string | null;
   time?: string | null;
   competition?: string | null;
   url?: string | null;
@@ -58,6 +60,9 @@ type FlashscoreMatch = {
   home_score: number | null;
   away_score: number | null;
   status: string;
+  status_detail?: string | null;
+  period?: string | null;
+  clock?: string | null;
   competition: string;
   home_logo?: string | null;
   away_logo?: string | null;
@@ -86,6 +91,9 @@ type DisplayMatch = {
   awayLogo?: string | null;
   timestamp: number;
   status: string;
+  statusDetail?: string | null;
+  period?: string | null;
+  clock?: string | null;
   homeScore: number | null;
   awayScore: number | null;
   periods?: Array<{ period: string; home: number | null; away: number | null }>;
@@ -440,6 +448,9 @@ function formatMatch(match: ApiMatch): DisplayMatch {
     icon: "⚽",
     timestamp: parsedDate.getTime(),
     status: (match.status ?? "").toLowerCase(),
+    statusDetail: match.status_detail ?? null,
+    period: match.period ?? null,
+    clock: match.clock ?? null,
     homeScore: match.home_score ?? null,
     awayScore: match.away_score ?? null,
   };
@@ -497,6 +508,9 @@ function formatBasketballMatch(match: SportScoreMatch, index: number): DisplayMa
     icon: "🏀",
     timestamp: parsedDate.getTime(),
     status: (match.status ?? match.status_text ?? "").toLowerCase(),
+    statusDetail: match.status_text ?? null,
+    period: match.period ?? null,
+    clock: match.clock ?? null,
     homeScore: parseBasketballScore(match.home_score),
     awayScore: parseBasketballScore(match.away_score),
     homeLogo: match.home_logo ?? null,
@@ -504,9 +518,27 @@ function formatBasketballMatch(match: SportScoreMatch, index: number): DisplayMa
   };
 }
 
+function isLiveMatch(match: DisplayMatch): boolean {
+  const status = `${match.status} ${match.statusDetail ?? ""}`.toLowerCase();
+  return /live|in[_ -]?progress|playing|half[_ -]?time|1st half|2nd half|first half|second half|quarter|period|overtime|extra time|penalties|\\b1h\\b|\\b2h\\b|\\bht\\b|\\bq[1-4]\\b|\\bot\\b|κατά τη διάρκεια|σε εξέλιξη|ημίχρονο|παράταση/.test(status);
+}
+
+function getLiveStatusLabel(match: DisplayMatch): string {
+  const detail = match.statusDetail?.trim();
+  const period = match.period?.trim();
+  const clock = match.clock?.trim();
+  const status = detail || period || match.status;
+  const time = clock ? ` ${clock}` : "";
+  if (match.sport === "Μπάσκετ") {
+    return `${status || "LIVE"}${time}`.trim();
+  }
+  return `${status || "LIVE"}${time}`.trim();
+}
+
 function isCompletedMatch(match: DisplayMatch, now: number): boolean {
-  const status = match.status.toLowerCase();
-  return ["finished", "final", "completed", "full_time", "ended"].some((value) =>
+  if (isLiveMatch(match)) return false;
+  const status = `${match.status} ${match.statusDetail ?? ""}`.toLowerCase();
+  return ["finished", "final", "completed", "full_time", "full time", "ended", "after penalties", "ολοκληρώθηκε"].some((value) =>
     status.includes(value)
   ) || (
     match.homeScore !== null &&
@@ -877,6 +909,7 @@ function App() {
   const [standingsData, setStandingsData] = useState<StandingsResponse["competitions"]>({});
   const [standingsLoading, setStandingsLoading] = useState(true);
   const [standingsError, setStandingsError] = useState("");
+  const [liveUpdatedAt, setLiveUpdatedAt] = useState<Date | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -1181,6 +1214,9 @@ function App() {
                   home_score: match.home_score,
                   away_score: match.away_score,
                   status: match.status,
+                  status_text: match.status_detail ?? match.status,
+                  period: match.period ?? (match.periods?.length ? match.periods[match.periods.length - 1].period : null),
+                  clock: match.clock,
                   time: match.time,
                   competition: match.competition,
                   home_logo: match.home_logo,
@@ -1265,13 +1301,135 @@ function App() {
     };
   }, []);
 
+  // Refresh only the live feeds; the longer fixture/history requests stay on
+  // their initial load so we do not repeatedly query historical endpoints.
+  useEffect(() => {
+    let cancelled = false;
+    let refreshing = false;
+
+    async function refreshLiveScores() {
+      if (refreshing || document.visibilityState === "hidden") return;
+      refreshing = true;
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        let accessToken = sessionData.session?.access_token;
+        if (!accessToken) {
+          const { data, error } = await supabase.auth.signInAnonymously();
+          if (error) throw error;
+          accessToken = data.session?.access_token;
+        }
+
+        const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+        const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+        if (!supabaseUrl || !publishableKey || !accessToken) return;
+
+        const headers = {
+          apikey: publishableKey,
+          Authorization: `Bearer ${accessToken}`,
+        };
+
+        const footballUrl = new URL(`${supabaseUrl}/functions/v1/smart-endpoint`);
+        footballUrl.searchParams.set("action", "matches");
+        footballUrl.searchParams.set("team", "soccer-olympiacos");
+        const [footballResponse, basketballResponse] = await Promise.allSettled([
+          fetch(footballUrl.toString(), { headers }),
+          supabase.functions.invoke<FlashscoreResponse>("olympiacos-flashscore-basketball"),
+        ]);
+
+        if (cancelled) return;
+
+        if (footballResponse.status === "fulfilled" && footballResponse.value.ok) {
+          const payload = await footballResponse.value.json();
+          if (Array.isArray(payload)) {
+            const fresh = (payload as ApiMatch[])
+              .filter((match) => match.game_id && match.date)
+              .map(formatMatch);
+            if (fresh.length) {
+              setFootballMatches((current) => {
+                const updates = new Map(fresh.map((match) => [
+                  `${Math.round(match.timestamp / 60000)}-${normalizeTeamName(match.home)}-${normalizeTeamName(match.away)}`,
+                  match,
+                ]));
+                return current.map((existing) => {
+                  const key = `${Math.round(existing.timestamp / 60000)}-${normalizeTeamName(existing.home)}-${normalizeTeamName(existing.away)}`;
+                  return updates.get(key) ?? existing;
+                });
+              });
+            }
+          }
+        }
+
+        if (basketballResponse.status === "fulfilled") {
+          const result = basketballResponse.value.data;
+          if (result?.success && Array.isArray(result.matches)) {
+            const fresh = result.matches
+              .filter((match) => /olympiac|olympiak/i.test(match.home) || /olympiac|olympiak/i.test(match.away))
+              .map((match, index) => {
+                const formatted = formatBasketballMatch({
+                  home: match.home,
+                  away: match.away,
+                  home_score: match.home_score,
+                  away_score: match.away_score,
+                  status: match.status,
+                  status_text: match.status_detail ?? match.status,
+                  period: match.period ?? (match.periods?.length ? match.periods[match.periods.length - 1].period : null),
+                  clock: match.clock,
+                  time: match.time,
+                  competition: match.competition,
+                  home_logo: match.home_logo,
+                  away_logo: match.away_logo,
+                }, index);
+                return formatted ? {
+                  ...formatted,
+                  id: `flashscore-${match.id}`,
+                  periods: match.periods,
+                  sourceUrl: match.url,
+                } : null;
+              })
+              .filter((match): match is DisplayMatch => match !== null);
+
+            if (fresh.length) {
+              setBasketballMatches((current) => {
+                const updates = new Map(fresh.map((match) => [
+                  `${Math.round(match.timestamp / 60000)}-${normalizeTeamName(match.home)}-${normalizeTeamName(match.away)}`,
+                  match,
+                ]));
+                return current.map((existing) => {
+                  const key = `${Math.round(existing.timestamp / 60000)}-${normalizeTeamName(existing.home)}-${normalizeTeamName(existing.away)}`;
+                  return updates.get(key) ?? existing;
+                });
+              });
+            }
+          }
+        }
+
+        if (!cancelled) setLiveUpdatedAt(new Date());
+      } catch (error) {
+        console.warn("[Olympiacos Hub] Live score refresh failed:", error);
+      } finally {
+        refreshing = false;
+      }
+    }
+
+    const intervalId = window.setInterval(() => { void refreshLiveScores(); }, 30000);
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") void refreshLiveScores();
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, []);
+
   const now = Date.now();
 
   const upcomingFootballMatches = useMemo(
     () =>
       footballMatches.filter(
         (match) =>
-          match.timestamp >= now &&
+          (match.timestamp >= now || isLiveMatch(match)) &&
           !isCompletedMatch(match, now)
       ),
     [footballMatches, now]
@@ -1294,7 +1452,7 @@ function App() {
   const upcomingBasketballMatches = useMemo(
     () =>
       basketballMatches.filter(
-        (match) => match.timestamp >= now && !isCompletedMatch(match, now)
+        (match) => (match.timestamp >= now || isLiveMatch(match)) && !isCompletedMatch(match, now)
       ),
     [basketballMatches, now]
   );
@@ -1632,7 +1790,7 @@ function App() {
                                   <strong>{match.home}</strong>
                                 </div>
                                 <b className="section-match-score">
-                                  {completed && match.homeScore !== null && match.awayScore !== null
+                                  {(isLiveMatch(match) || completed) && match.homeScore !== null && match.awayScore !== null
                                     ? `${match.homeScore} : ${match.awayScore}`
                                     : "—"}
                                 </b>
@@ -1641,8 +1799,11 @@ function App() {
                                   <strong>{match.away}</strong>
                                 </div>
                               </div>
-                              <span className={`section-match-status ${completed ? "completed" : "upcoming"}`}>
-                                {completed ? "Ολοκληρώθηκε" : "Προσεχώς"}
+                              <span
+                                className={`section-match-status ${isLiveMatch(match) ? "live" : completed ? "completed" : "upcoming"}`}
+                                style={isLiveMatch(match) ? { color: "#ff334f", fontWeight: 800 } : undefined}
+                              >
+                                {isLiveMatch(match) ? `● LIVE ${getLiveStatusLabel(match)}` : completed ? "Ολοκληρώθηκε" : "Προσεχώς"}
                               </span>
                             </div>
                           );
@@ -1852,7 +2013,16 @@ function App() {
                     <span className="fixture-separator">—</span>
                     <span className="fixture-team"><MatchTeamBadge name={match.away} logo={match.awayLogo} small /><strong>{match.away}</strong></span>
                   </div>
-                  <div className="fixture-time"><Clock size={14} />{match.time}</div>
+                  <div className="fixture-time">
+                    {isLiveMatch(match) ? (
+                      <strong style={{ color: "#ff334f" }}>
+                        ● LIVE {match.homeScore ?? "—"} : {match.awayScore ?? "—"}
+                        {match.clock ? ` • ${match.clock}` : ""}
+                      </strong>
+                    ) : (
+                      <><Clock size={14} />{match.time}</>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -1861,7 +2031,7 @@ function App() {
                 ? `Έλεγχος σύνδεσης δεδομένων${basketballError ? " • Μπάσκετ: " + basketballError : ""}`
                 : matchesLoading || basketballLoading
                   ? "Γίνεται σύνδεση με τα πραγματικά δεδομένα..."
-                  : `Πραγματικά δεδομένα • ${footballMatches.length} ποδόσφαιρο • ${basketballMatches.length} μπάσκετ • Powered by SportScore`}
+                  : `Αυτόματη ανανέωση LIVE ανά 30″${liveUpdatedAt ? ` • Τελευταίος έλεγχος ${liveUpdatedAt.toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit" })}` : ""} • ${footballMatches.length} ποδόσφαιρο • ${basketballMatches.length} μπάσκετ`}
             </div>
           </div>
 
