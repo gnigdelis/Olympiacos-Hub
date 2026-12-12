@@ -2111,15 +2111,32 @@ function App() {
                   <div className="competition"><CompetitionLogo competition={match.competition} /><span className="competition-name">{match.competition}</span></div>
                   <div className="fixture-teams">
                     <span className="fixture-team"><MatchTeamBadge name={match.home} logo={match.homeLogo} small /><strong>{match.home}</strong></span>
-                    <span className="fixture-separator">—</span>
+                    <span
+                      className={`fixture-separator ${isLiveMatch(match) ? "live-score-inline" : ""}`}
+                      style={isLiveMatch(match) ? {
+                        display: "inline-flex",
+                        flexDirection: "column",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 2,
+                        minWidth: 58,
+                        color: "#ff334f",
+                        fontWeight: 800,
+                        whiteSpace: "nowrap",
+                      } : undefined}
+                    >
+                      {isLiveMatch(match) ? (
+                        <>
+                          <strong>{match.homeScore ?? "—"} - {match.awayScore ?? "—"}</strong>
+                          {match.clock && <small style={{ fontSize: 10, lineHeight: 1.1 }}>{match.clock}</small>}
+                        </>
+                      ) : "—"}
+                    </span>
                     <span className="fixture-team"><MatchTeamBadge name={match.away} logo={match.awayLogo} small /><strong>{match.away}</strong></span>
                   </div>
                   <div className="fixture-time">
                     {isLiveMatch(match) ? (
-                      <strong style={{ color: "#ff334f" }}>
-                        ● LIVE {match.homeScore ?? "—"} : {match.awayScore ?? "—"}
-                        {match.clock ? ` • ${match.clock}` : ""}
-                      </strong>
+                      <strong style={{ color: "#ff334f", fontSize: 10, whiteSpace: "nowrap" }}>● LIVE</strong>
                     ) : (
                       <><Clock size={14} />{match.time}</>
                     )}
