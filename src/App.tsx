@@ -1007,7 +1007,7 @@ function App() {
         const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
         const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
         if (!supabaseUrl || !publishableKey) throw new Error("Λείπουν οι ρυθμίσεις Supabase.");
-        const response = await fetch(`${supabaseUrl}/functions/v1/tv-broadcasts?date=${encodeURIComponent(tvDate)}`, {
+        const response = await fetch(`${supabaseUrl}/functions/v1/sport24-tv-program?date=${encodeURIComponent(tvDate)}`, {
           method: "GET", headers: { apikey: publishableKey, Authorization: `Bearer ${accessToken}` }
         });
         const result = await response.json() as TvBroadcastResponse;
