@@ -1496,17 +1496,30 @@ function App() {
 
             {activePage === "Βαθμολογίες" ? (
               <div className="standings-page-grid">
-                <StandingsTable title="Stoiximan Super League" data={standingsData.football?.data ?? null} loading={standingsLoading} error={standingsData.football?.error ?? standingsError} />
-                  <p>Διοργάνωση νοκ-άουτ. Δεν υπάρχει ενιαίος πίνακας βαθμολογίας.</p>
-                  <p>Οι αγώνες Κυπέλλου εμφανίζονται στο Πρόγραμμα και στα Αποτελέσματα όταν είναι διαθέσιμα από την πηγή δεδομένων.</p>
-                </div>
-                <StandingsTable title={standingsData.uefa?.data?.name ?? "Ευρωπαϊκή Διοργάνωση UEFA"} data={standingsData.uefa?.data ?? null} loading={standingsLoading} error={standingsData.uefa?.error ?? standingsError} />
-                <StandingsTable title="Stoiximan GBL" data={standingsData.gbl?.data ?? null} loading={standingsLoading} error={standingsData.gbl?.error ?? standingsError} />
-                <StandingsTable title="EuroLeague" data={standingsData.euroleague?.data ?? null} loading={standingsLoading} error={standingsData.euroleague?.error ?? standingsError} />
-                  <p>Διοργάνωση νοκ-άουτ. Δεν υπάρχει ενιαίος πίνακας βαθμολογίας.</p>
-                  <p>Το επίσημο πρόγραμμα και οι φάσεις δημοσιεύονται από την Ελληνική Ομοσπονδία Καλαθοσφαίρισης.</p>
-                  <a href="https://www.basket.gr/slider/kypello-andron-to-programma-ton-agon/186172/" target="_blank" rel="noreferrer">Πρόγραμμα Κυπέλλου Ανδρών στην ΕΟΚ <ArrowUpRight size={14} /></a>
-                </div>
+                <StandingsTable
+                  title="Stoiximan Super League"
+                  data={standingsData.football?.data ?? null}
+                  loading={standingsLoading}
+                  error={standingsData.football?.error ?? standingsError}
+                />
+                <StandingsTable
+                  title={standingsData.uefa?.data?.name ?? "Ευρωπαϊκή Διοργάνωση UEFA"}
+                  data={standingsData.uefa?.data ?? null}
+                  loading={standingsLoading}
+                  error={standingsData.uefa?.error ?? standingsError}
+                />
+                <StandingsTable
+                  title="Stoiximan GBL"
+                  data={standingsData.gbl?.data ?? null}
+                  loading={standingsLoading}
+                  error={standingsData.gbl?.error ?? standingsError}
+                />
+                <StandingsTable
+                  title="EuroLeague"
+                  data={standingsData.euroleague?.data ?? null}
+                  loading={standingsLoading}
+                  error={standingsData.euroleague?.error ?? standingsError}
+                />
               </div>
             ) : (
               <>
