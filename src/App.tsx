@@ -910,6 +910,29 @@ function App() {
   const [standingsLoading, setStandingsLoading] = useState(true);
   const [standingsError, setStandingsError] = useState("");
   const [liveUpdatedAt, setLiveUpdatedAt] = useState<Date | null>(null);
+  const [demoMode, setDemoMode] = useState(false);
+  const [demoTick, setDemoTick] = useState(0);
+
+  // Το Demo Mode ενεργοποιείται/απενεργοποιείται με Ctrl + Shift + D.
+  useEffect(() => {
+    const handleDemoShortcut = (event: KeyboardEvent) => {
+      if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "d") {
+        event.preventDefault();
+        setDemoMode((current) => !current);
+      }
+    };
+    window.addEventListener("keydown", handleDemoShortcut);
+    return () => window.removeEventListener("keydown", handleDemoShortcut);
+  }, []);
+
+  useEffect(() => {
+    if (!demoMode) return;
+    const intervalId = window.setInterval(() => {
+      setDemoTick((current) => current + 1);
+    }, 5000);
+    return () => window.clearInterval(intervalId);
+  }, [demoMode]);
+
 
   useEffect(() => {
     let cancelled = false;
@@ -1424,20 +1447,67 @@ function App() {
   }, []);
 
   const now = Date.now();
+  const demoDate = new Date(now - 22 * 60 * 1000);
+  const demoDay = new Intl.DateTimeFormat("el-GR", {
+    timeZone: "Europe/Athens", weekday: "short",
+  }).format(demoDate).replace(".", "").toUpperCase();
+  const demoDateLabel = new Intl.DateTimeFormat("el-GR", {
+    timeZone: "Europe/Athens", day: "2-digit", month: "2-digit",
+  }).format(demoDate);
+  const demoFootballMatch: DisplayMatch = {
+    id: "demo-football-live",
+    day: demoDay,
+    date: demoDateLabel,
+    competition: "UEFA Europa League",
+    home: "Ολυμπιακός",
+    away: "NK Celje",
+    time: "21:00",
+    sport: "Ποδόσφαιρο",
+    icon: "⚽",
+    timestamp: demoDate.getTime(),
+    status: "in_progress",
+    statusDetail: "1ο Ημίχρονο",
+    period: "1ο Ημίχρονο",
+    clock: `${22 + demoTick}'`,
+    homeScore: 1 + Math.floor(demoTick / 4),
+    awayScore: 0,
+  };
+  const demoBasketballMatch: DisplayMatch = {
+    id: "demo-basketball-live",
+    day: demoDay,
+    date: demoDateLabel,
+    competition: "EuroLeague",
+    home: "Ολυμπιακός",
+    away: "Παναθηναϊκός",
+    time: "21:15",
+    sport: "Μπάσκετ",
+    icon: "🏀",
+    timestamp: demoDate.getTime(),
+    status: "in_progress",
+    statusDetail: "3ο Δεκάλεπτο",
+    period: "3ο Δεκάλεπτο",
+    clock: `${Math.max(0, 10 - Math.floor(demoTick / 2))}:00`,
+    homeScore: 68 + demoTick,
+    awayScore: 61 + Math.floor(demoTick / 2),
+  };
+  // Τα δοκιμαστικά δεδομένα αντικαθιστούν μόνο την προβολή. Δεν γράφονται
+  // στα πραγματικά state arrays και δεν αποστέλλονται σε καμία υπηρεσία.
+  const displayedFootballMatches = demoMode ? [demoFootballMatch] : footballMatches;
+  const displayedBasketballMatches = demoMode ? [demoBasketballMatch] : basketballMatches;
 
   const upcomingFootballMatches = useMemo(
     () =>
-      footballMatches.filter(
+      displayedFootballMatches.filter(
         (match) =>
           (match.timestamp >= now || isLiveMatch(match)) &&
           !isCompletedMatch(match, now)
       ),
-    [footballMatches, now]
+    [displayedFootballMatches, now]
   );
 
   const completedFootballMatches = useMemo(
     () =>
-      footballMatches
+      displayedFootballMatches
         .filter(
           (match) =>
             isCompletedMatch(match, now) &&
@@ -1446,20 +1516,20 @@ function App() {
             (isOlympiacosTeam(match.home) || isOlympiacosTeam(match.away))
         )
         .sort((a, b) => b.timestamp - a.timestamp),
-    [footballMatches, now]
+    [displayedFootballMatches, now]
   );
 
   const upcomingBasketballMatches = useMemo(
     () =>
-      basketballMatches.filter(
+      displayedBasketballMatches.filter(
         (match) => (match.timestamp >= now || isLiveMatch(match)) && !isCompletedMatch(match, now)
       ),
-    [basketballMatches, now]
+    [displayedBasketballMatches, now]
   );
 
   const completedBasketballMatches = useMemo(
     () =>
-      basketballMatches
+      displayedBasketballMatches
         .filter(
           (match) =>
             isCompletedMatch(match, now) &&
@@ -1467,7 +1537,7 @@ function App() {
             match.awayScore !== null
         )
         .sort((a, b) => b.timestamp - a.timestamp),
-    [basketballMatches, now]
+    [displayedBasketballMatches, now]
   );
 
   const allUpcomingMatches = useMemo(
@@ -1485,7 +1555,7 @@ function App() {
   );
 
   const nextFootballMatch = upcomingFootballMatches[0];
-  const lastFootballMatch = completedFootballMatches[0];
+  const lastFootballMatch = demoMode ? demoFootballMatch : completedFootballMatches[0];
   const olympiacosWasHome = lastFootballMatch
     ? isOlympiacosTeam(lastFootballMatch.home)
     : true;
@@ -1505,7 +1575,7 @@ function App() {
       : lastFootballMatch.homeScore
     : null;
 
-  const lastBasketballMatch = completedBasketballMatches[0];
+  const lastBasketballMatch = demoMode ? demoBasketballMatch : completedBasketballMatches[0];
   const nextBasketballMatch = upcomingBasketballMatches[0];
   const basketballOlympiacosWasHome = lastBasketballMatch
     ? isOlympiacosTeam(lastBasketballMatch.home)
@@ -1612,9 +1682,38 @@ function App() {
           <button className="mobile-menu" onClick={() => setMobileMenu(true)}><Menu /></button>
           <div className="breadcrumb">OLYMPIACOS <span>/</span> {activePage.toUpperCase()}</div>
           <div className="header-actions">
+            {demoMode && (
+              <button
+                type="button"
+                className="text-link"
+                onClick={() => setDemoMode(false)}
+                title="Απενεργοποίηση δοκιμαστικής λειτουργίας"
+                style={{ color: "#ff334f", fontWeight: 800 }}
+              >
+                ● DEMO LIVE · Απενεργοποίηση
+              </button>
+            )}
             <button className="icon-button" aria-label="Προφίλ"><UserCircle size={23} /></button>
           </div>
         </header>
+
+        {demoMode && (
+          <div
+            role="status"
+            style={{
+              margin: "10px 24px 0",
+              padding: "10px 14px",
+              border: "1px solid rgba(255, 51, 79, .55)",
+              borderRadius: 8,
+              background: "rgba(120, 0, 20, .22)",
+              color: "#ff6678",
+              fontWeight: 700,
+              fontSize: 13,
+            }}
+          >
+            ΔΟΚΙΜΑΣΤΙΚΗ ΛΕΙΤΟΥΡΓΙΑ — Τα σκορ και τα χρονόμετρα είναι εικονικά. Τα πραγματικά δεδομένα δεν αλλάζουν.
+          </div>
+        )}
 
         <section className="hero">
           <div className="hero-content">
@@ -2106,7 +2205,12 @@ function App() {
           </>
         )}
 
-        <footer className="footer"><span>OLYMPIACOS HUB</span><span>Προσωπική αθλητική πλατφόρμα • v1.0</span><span><CheckCircle2 size={13} /> Dashboard online</span></footer>
+        <footer className="footer">
+          <span>OLYMPIACOS HUB</span>
+          <span>Προσωπική αθλητική πλατφόρμα • v1.0</span>
+          <span><CheckCircle2 size={13} /> Dashboard online</span>
+          <span style={{ opacity: 0.55, fontSize: 10 }}>Demo: Ctrl + Shift + D</span>
+        </footer>
       </main>
     </div>
   );
