@@ -1369,14 +1369,15 @@ function App() {
               .map(formatMatch);
             if (fresh.length) {
               setFootballMatches((current) => {
-                const updates = new Map(fresh.map((match) => [
+                const merged = new Map(current.map((match) => [
                   `${Math.round(match.timestamp / 60000)}-${normalizeTeamName(match.home)}-${normalizeTeamName(match.away)}`,
                   match,
                 ]));
-                return current.map((existing) => {
-                  const key = `${Math.round(existing.timestamp / 60000)}-${normalizeTeamName(existing.home)}-${normalizeTeamName(existing.away)}`;
-                  return updates.get(key) ?? existing;
-                });
+                for (const match of fresh) {
+                  const key = `${Math.round(match.timestamp / 60000)}-${normalizeTeamName(match.home)}-${normalizeTeamName(match.away)}`;
+                  merged.set(key, match);
+                }
+                return Array.from(merged.values()).sort((a, b) => a.timestamp - b.timestamp);
               });
             }
           }
@@ -1413,14 +1414,15 @@ function App() {
 
             if (fresh.length) {
               setBasketballMatches((current) => {
-                const updates = new Map(fresh.map((match) => [
+                const merged = new Map(current.map((match) => [
                   `${Math.round(match.timestamp / 60000)}-${normalizeTeamName(match.home)}-${normalizeTeamName(match.away)}`,
                   match,
                 ]));
-                return current.map((existing) => {
-                  const key = `${Math.round(existing.timestamp / 60000)}-${normalizeTeamName(existing.home)}-${normalizeTeamName(existing.away)}`;
-                  return updates.get(key) ?? existing;
-                });
+                for (const match of fresh) {
+                  const key = `${Math.round(match.timestamp / 60000)}-${normalizeTeamName(match.home)}-${normalizeTeamName(match.away)}`;
+                  merged.set(key, match);
+                }
+                return Array.from(merged.values()).sort((a, b) => a.timestamp - b.timestamp);
               });
             }
           }
