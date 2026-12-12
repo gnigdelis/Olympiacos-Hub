@@ -1732,6 +1732,42 @@ function App() {
                   error={standingsData.euroleague?.error ?? standingsError}
                 />
               </div>
+            ) : activePage === "Τηλεοπτικό Πρόγραμμα" ? (
+          <section className="panel tv-program-panel" style={{ marginTop: 24 }}>
+            <style>{`.tv-program-panel{overflow:hidden}.tv-program-controls{display:flex;flex-wrap:wrap;align-items:end;gap:12px;padding:14px 0 18px}.tv-date-control{display:flex;flex-direction:column;gap:6px;color:#aab3c0;font-size:11px;font-weight:700}.tv-date-control input{color:#f4f6fa;background:#20262e;border:1px solid #3a424e;border-radius:8px;padding:9px 10px;font:inherit}.tv-filter-tabs{display:flex;flex-wrap:wrap;gap:6px}.tv-filter-tabs button,.tv-refresh-button{border:1px solid #343d49;border-radius:8px;padding:9px 12px;background:#20262e;color:#dce2ea;font:inherit;font-size:11px;font-weight:700;cursor:pointer}.tv-filter-tabs button.selected{background:#c90027;border-color:#e4002b;color:white}.tv-refresh-button{display:inline-flex;align-items:center;gap:7px}.tv-refresh-button:disabled{opacity:.55;cursor:wait}.tv-broadcast-list{display:flex;flex-direction:column}.tv-broadcast-row{display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;padding:15px 12px;border-top:1px solid #2a3038;align-items:start}.tv-broadcast-time{color:#ff6078;font-size:15px;font-weight:900;display:flex;flex-direction:column;gap:5px}.tv-broadcast-time strong{color:#ff334f;font-size:10px}.tv-broadcast-details{min-width:0}.tv-broadcast-details>strong{color:#f4f6fa;font-size:14px}.tv-broadcast-details p{color:#aeb8c5;font-size:11px;margin:5px 0;line-height:1.45}.tv-broadcast-meta{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:7px;color:#aeb8c5;font-size:11px}.tv-broadcast-meta b{color:#fff}.tv-broadcast-row.olympiacos-broadcast{background:rgba(201,0,39,.10);border-left:3px solid #e4002b}.tv-error{color:#ff8798}@media(max-width:620px){.tv-program-controls{align-items:stretch;flex-direction:column}.tv-filter-tabs button{padding:7px 9px}.tv-broadcast-row{grid-template-columns:54px minmax(0,1fr);gap:9px;padding:13px 6px}.tv-broadcast-details>strong{font-size:12px}}`}</style>
+            <div className="panel-heading tv-program-heading">
+              <h2><Tv /> Τηλεοπτικό Πρόγραμμα SPORT24</h2>
+              <span className="season-label">{tvLoading ? "Ενημέρωση..." : `${tvItems.length} μεταδόσεις`}</span>
+            </div>
+            <div className="tv-program-controls">
+              <label className="tv-date-control"><span>Ημερομηνία</span><input type="date" value={tvDate} onChange={(event) => setTvDate(event.target.value)} /></label>
+              <div className="tv-filter-tabs">
+                {["Όλα", "Ποδόσφαιρο", "Μπάσκετ", "Βόλεϊ", "Τένις", "Λοιπά"].map((item) => <button type="button" key={item} className={tvFilter === item ? "selected" : ""} onClick={() => setTvFilter(item)}>{item}</button>)}
+              </div>
+              <button type="button" className="tv-refresh-button" onClick={() => setTvReload((value) => value + 1)} disabled={tvLoading}><RefreshCw size={15} /> Ανανέωση</button>
+            </div>
+            {tvLoading && <div className="section-status">Φόρτωση τηλεοπτικού προγράμματος από το SPORT24...</div>}
+            {!tvLoading && tvError && <div className="section-status tv-error">{tvError}</div>}
+            {!tvLoading && !tvError && (() => {
+              const filtered = tvItems.filter((item) => {
+                if (tvFilter === "Όλα") return true;
+                const tagText = (item.tags ?? []).map((tag) => `${tag.name ?? ""} ${tag.displayName ?? ""}`).join(" ").toLowerCase();
+                if (tvFilter === "Λοιπά") return !/football|soccer|ποδόσφαιρο|basket|μπασκετ|volley|βόλεϊ|tennis|τένις/.test(tagText);
+                const terms: Record<string, string> = { "Ποδόσφαιρο": "football soccer ποδόσφαιρο", "Μπάσκετ": "basket basketball μπάσκετ", "Βόλεϊ": "volley volleyball βόλεϊ", "Τένις": "tennis τένις" };
+                return terms[tvFilter].split(" ").some((term) => tagText.includes(term));
+              }).sort((a, b) => (a.scheduleDate ?? "").localeCompare(b.scheduleDate ?? ""));
+              return filtered.length ? <div className="tv-broadcast-list">{filtered.map((item, index) => {
+                const competition = (item.tags ?? []).map((tag) => tag.displayName || tag.name).filter(Boolean).join(" • ");
+                const time = item.timeView || (item.scheduleDate ? new Date(item.scheduleDate).toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Athens" }) : "—");
+                const olympiacos = /ολυμπιακ|olympiac/i.test(item.title ?? "");
+                return <article className={`tv-broadcast-row ${olympiacos ? "olympiacos-broadcast" : ""}`} key={item.id ?? `${item.title}-${index}`}>
+                  <div className="tv-broadcast-time">{time}{item.isLive && <strong>● LIVE</strong>}</div>
+                  <div className="tv-broadcast-details"><strong>{item.title || "Αθλητική μετάδοση"}</strong>{item.description && <p>{item.description}</p>}<div className="tv-broadcast-meta">{competition && <span>{competition}</span>}{item.channel?.name && <b>{item.channel.name}</b>}</div></div>
+                </article>;
+              })}</div> : <div className="section-status">Δεν βρέθηκαν μεταδόσεις για τα συγκεκριμένα φίλτρα.</div>;
+            })()}
+            <div className="panel-footer">Πηγή: SPORT24 • {tvUpdatedAt ? `Τελευταία ενημέρωση ${tvUpdatedAt.toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit" })}` : "Οι ώρες εμφανίζονται όπως παρέχονται από την πηγή."}</div>
+          </section>
             ) : (
               <>
                 {(activePage === "Πρόγραμμα" || activePage === "Αποτελέσματα" || activePage === "Ιστορικό") && (
@@ -1882,42 +1918,6 @@ function App() {
                 </div>
               </>
             )}
-          </section>
-        ) : activePage === "Τηλεοπτικό Πρόγραμμα" ? (
-          <section className="panel tv-program-panel" style={{ marginTop: 24 }}>
-            <style>{`.tv-program-panel{overflow:hidden}.tv-program-controls{display:flex;flex-wrap:wrap;align-items:end;gap:12px;padding:14px 0 18px}.tv-date-control{display:flex;flex-direction:column;gap:6px;color:#aab3c0;font-size:11px;font-weight:700}.tv-date-control input{color:#f4f6fa;background:#20262e;border:1px solid #3a424e;border-radius:8px;padding:9px 10px;font:inherit}.tv-filter-tabs{display:flex;flex-wrap:wrap;gap:6px}.tv-filter-tabs button,.tv-refresh-button{border:1px solid #343d49;border-radius:8px;padding:9px 12px;background:#20262e;color:#dce2ea;font:inherit;font-size:11px;font-weight:700;cursor:pointer}.tv-filter-tabs button.selected{background:#c90027;border-color:#e4002b;color:white}.tv-refresh-button{display:inline-flex;align-items:center;gap:7px}.tv-refresh-button:disabled{opacity:.55;cursor:wait}.tv-broadcast-list{display:flex;flex-direction:column}.tv-broadcast-row{display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;padding:15px 12px;border-top:1px solid #2a3038;align-items:start}.tv-broadcast-time{color:#ff6078;font-size:15px;font-weight:900;display:flex;flex-direction:column;gap:5px}.tv-broadcast-time strong{color:#ff334f;font-size:10px}.tv-broadcast-details{min-width:0}.tv-broadcast-details>strong{color:#f4f6fa;font-size:14px}.tv-broadcast-details p{color:#aeb8c5;font-size:11px;margin:5px 0;line-height:1.45}.tv-broadcast-meta{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:7px;color:#aeb8c5;font-size:11px}.tv-broadcast-meta b{color:#fff}.tv-broadcast-row.olympiacos-broadcast{background:rgba(201,0,39,.10);border-left:3px solid #e4002b}.tv-error{color:#ff8798}@media(max-width:620px){.tv-program-controls{align-items:stretch;flex-direction:column}.tv-filter-tabs button{padding:7px 9px}.tv-broadcast-row{grid-template-columns:54px minmax(0,1fr);gap:9px;padding:13px 6px}.tv-broadcast-details>strong{font-size:12px}}`}</style>
-            <div className="panel-heading tv-program-heading">
-              <h2><Tv /> Τηλεοπτικό Πρόγραμμα SPORT24</h2>
-              <span className="season-label">{tvLoading ? "Ενημέρωση..." : `${tvItems.length} μεταδόσεις`}</span>
-            </div>
-            <div className="tv-program-controls">
-              <label className="tv-date-control"><span>Ημερομηνία</span><input type="date" value={tvDate} onChange={(event) => setTvDate(event.target.value)} /></label>
-              <div className="tv-filter-tabs">
-                {["Όλα", "Ποδόσφαιρο", "Μπάσκετ", "Βόλεϊ", "Τένις", "Λοιπά"].map((item) => <button type="button" key={item} className={tvFilter === item ? "selected" : ""} onClick={() => setTvFilter(item)}>{item}</button>)}
-              </div>
-              <button type="button" className="tv-refresh-button" onClick={() => setTvReload((value) => value + 1)} disabled={tvLoading}><RefreshCw size={15} /> Ανανέωση</button>
-            </div>
-            {tvLoading && <div className="section-status">Φόρτωση τηλεοπτικού προγράμματος από το SPORT24...</div>}
-            {!tvLoading && tvError && <div className="section-status tv-error">{tvError}</div>}
-            {!tvLoading && !tvError && (() => {
-              const filtered = tvItems.filter((item) => {
-                if (tvFilter === "Όλα") return true;
-                const tagText = (item.tags ?? []).map((tag) => `${tag.name ?? ""} ${tag.displayName ?? ""}`).join(" ").toLowerCase();
-                if (tvFilter === "Λοιπά") return !/football|soccer|ποδόσφαιρο|basket|μπασκετ|volley|βόλεϊ|tennis|τένις/.test(tagText);
-                const terms: Record<string, string> = { "Ποδόσφαιρο": "football soccer ποδόσφαιρο", "Μπάσκετ": "basket basketball μπάσκετ", "Βόλεϊ": "volley volleyball βόλεϊ", "Τένις": "tennis τένις" };
-                return terms[tvFilter].split(" ").some((term) => tagText.includes(term));
-              }).sort((a, b) => (a.scheduleDate ?? "").localeCompare(b.scheduleDate ?? ""));
-              return filtered.length ? <div className="tv-broadcast-list">{filtered.map((item, index) => {
-                const competition = (item.tags ?? []).map((tag) => tag.displayName || tag.name).filter(Boolean).join(" • ");
-                const time = item.timeView || (item.scheduleDate ? new Date(item.scheduleDate).toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Athens" }) : "—");
-                const olympiacos = /ολυμπιακ|olympiac/i.test(item.title ?? "");
-                return <article className={`tv-broadcast-row ${olympiacos ? "olympiacos-broadcast" : ""}`} key={item.id ?? `${item.title}-${index}`}>
-                  <div className="tv-broadcast-time">{time}{item.isLive && <strong>● LIVE</strong>}</div>
-                  <div className="tv-broadcast-details"><strong>{item.title || "Αθλητική μετάδοση"}</strong>{item.description && <p>{item.description}</p>}<div className="tv-broadcast-meta">{competition && <span>{competition}</span>}{item.channel?.name && <b>{item.channel.name}</b>}</div></div>
-                </article>;
-              })}</div> : <div className="section-status">Δεν βρέθηκαν μεταδόσεις για τα συγκεκριμένα φίλτρα.</div>;
-            })()}
-            <div className="panel-footer">Πηγή: SPORT24 • {tvUpdatedAt ? `Τελευταία ενημέρωση ${tvUpdatedAt.toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit" })}` : "Οι ώρες εμφανίζονται όπως παρέχονται από την πηγή."}</div>
           </section>
         ) : activePage === "Νέα & Μεταγραφές" ? (
           <section className="panel news-panel" style={{ marginTop: 24 }}>
