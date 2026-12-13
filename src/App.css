@@ -1,4 +1,3 @@
-
 @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800;900&display=swap');
 
 #root {
@@ -1754,3 +1753,249 @@
   }
 }
 
+
+/* =========================================================
+   OLYMPIACOS HUB — FINAL MOBILE POLISH
+   Only affects screens up to 760px. Desktop remains unchanged.
+   ========================================================= */
+@media (max-width: 760px) {
+  .section-page-heading {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin: 18px 0 20px;
+  }
+
+  .section-page-heading > div {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .section-page-heading h1 {
+    margin: 8px 0 10px;
+    font-size: clamp(30px, 8vw, 38px);
+    line-height: 1.08;
+    letter-spacing: -.7px;
+  }
+
+  .section-page-heading p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  .hero {
+    min-height: 0;
+    padding: 18px 16px;
+    margin-bottom: 16px;
+    background-position: center 45%;
+  }
+
+  .hero-eyebrow {
+    font-size: 9px;
+    line-height: 1.4;
+    letter-spacing: 1px;
+  }
+
+  .hero h1 {
+    margin: 9px 0 7px;
+    font-size: clamp(24px, 6.5vw, 30px);
+    line-height: 1.12;
+  }
+
+  .hero p {
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  .section-filter-panel {
+    padding: 13px 12px;
+    margin-bottom: 12px;
+  }
+
+  .sport-filter-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+
+  .sport-filter-tabs button {
+    min-width: 0;
+    padding: 9px 5px;
+    font-size: 11px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .section-filter-panel .season-label {
+    display: inline-block;
+    margin-top: 9px;
+  }
+
+  .section-matches-panel {
+    padding: 12px 10px;
+    border-radius: 13px;
+  }
+
+  .section-matches-panel .panel-heading {
+    align-items: center;
+    gap: 6px;
+    padding-bottom: 9px;
+    margin-bottom: 7px;
+  }
+
+  .section-matches-panel .panel-heading h2 {
+    font-size: 13px;
+    line-height: 1.25;
+    white-space: normal;
+  }
+
+  .section-matches-panel .panel-heading h2 svg {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+  }
+
+  .section-matches-panel .panel-heading > .season-label {
+    flex: 0 0 auto;
+    font-size: 10px;
+    text-align: right;
+  }
+
+  /* Match rows: date at left, competition above, teams and score below. */
+  .section-match-row {
+    display: grid !important;
+    grid-template-columns: 48px minmax(0, 1fr) !important;
+    grid-template-rows: auto auto !important;
+    align-items: center !important;
+    column-gap: 9px !important;
+    row-gap: 5px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 75px !important;
+    box-sizing: border-box !important;
+    padding: 10px 3px !important;
+  }
+
+  .section-match-date {
+    grid-column: 1 !important;
+    grid-row: 1 / span 2 !important;
+    width: 48px;
+    min-height: 51px;
+    box-sizing: border-box;
+    padding: 4px 2px;
+  }
+
+  .section-match-date strong { font-size: 10px; }
+  .section-match-date span,
+  .section-match-date small { font-size: 9px; }
+
+  .section-match-competition {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    display: flex !important;
+    align-items: center;
+    min-width: 0 !important;
+    gap: 6px !important;
+    font-size: 11px !important;
+    line-height: 1.2;
+  }
+
+  .section-match-competition > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .section-match-competition small { display: none !important; }
+
+  .section-match-teams {
+    grid-column: 2 !important;
+    grid-row: 2 !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr) !important;
+    align-items: center !important;
+    gap: 4px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .section-match-team {
+    display: flex !important;
+    align-items: center !important;
+    min-width: 0 !important;
+    width: 100% !important;
+    gap: 4px !important;
+    overflow: hidden !important;
+  }
+
+  .section-match-team:last-child { justify-content: flex-start !important; }
+
+  .section-match-team strong {
+    display: block;
+    flex: 1 1 0;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    font-size: 10px !important;
+    line-height: 1.2;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+
+  .section-match-team .team-badge,
+  .section-match-row .team-badge,
+  .section-match-team .team-badge-fallback,
+  .section-match-row .team-badge-fallback {
+    width: 21px !important;
+    height: 21px !important;
+    min-width: 21px !important;
+    min-height: 21px !important;
+    max-width: 21px !important;
+    max-height: 21px !important;
+    flex: 0 0 21px !important;
+  }
+
+  .section-match-score {
+    display: block !important;
+    min-width: 0 !important;
+    color: #fff !important;
+    font-size: 12px !important;
+    font-weight: 900 !important;
+    line-height: 1;
+    text-align: center !important;
+    white-space: nowrap !important;
+  }
+
+  .section-match-status { display: none !important; }
+
+  .standings-page-grid { grid-template-columns: minmax(0, 1fr) !important; }
+}
+
+@media (max-width: 380px) {
+  .main-content { padding-left: 9px; padding-right: 9px; }
+  .section-match-row {
+    grid-template-columns: 45px minmax(0, 1fr) !important;
+    column-gap: 7px !important;
+  }
+  .section-match-date { width: 45px; }
+  .section-match-teams {
+    grid-template-columns: minmax(0, 1fr) 50px minmax(0, 1fr) !important;
+    gap: 3px !important;
+  }
+  .section-match-team { gap: 3px !important; }
+  .section-match-team strong { font-size: 9px !important; }
+  .section-match-team .team-badge,
+  .section-match-row .team-badge,
+  .section-match-team .team-badge-fallback,
+  .section-match-row .team-badge-fallback {
+    width: 19px !important;
+    height: 19px !important;
+    min-width: 19px !important;
+    min-height: 19px !important;
+    max-width: 19px !important;
+    max-height: 19px !important;
+    flex-basis: 19px !important;
+  }
+}
