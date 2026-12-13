@@ -1382,9 +1382,13 @@ function App() {
         const footballUrl = new URL(`${supabaseUrl}/functions/v1/smart-endpoint`);
         footballUrl.searchParams.set("action", "matches");
         footballUrl.searchParams.set("team", "soccer-olympiacos");
-        const [footballResponse, basketballResponse] = await Promise.allSettled([
+        const [footballResponse, basketballResponse, sportScoreResponse] = await Promise.allSettled([
           fetch(footballUrl.toString(), { headers }),
           supabase.functions.invoke<FlashscoreResponse>("olympiacos-flashscore-basketball"),
+          fetch("https://sportscore.com/api/widget/team/?sport=basketball&slug=olympiacos-piraeus-bc&limit=30", {
+            method: "GET",
+            headers: { Accept: "application/json" },
+          }),
         ]);
 
         if (cancelled) return;
@@ -1452,6 +1456,36 @@ function App() {
               });
             }
           }
+        }
+
+        // Refresh GBL and other Olympiacos basketball fixtures from SportScore.
+        // Flashscore's Edge Function intentionally returns EuroLeague only.
+        if (sportScoreResponse.status === "fulfilled" && sportScoreResponse.value.ok) {
+          try {
+            const sportScorePayload = await sportScoreResponse.value.json() as SportScoreResponse;
+            if (Array.isArray(sportScorePayload.matches)) {
+              const freshSportScore = sportScorePayload.matches
+                .map(formatBasketballMatch)
+                .filter((match): match is DisplayMatch => match !== null);
+
+              if (freshSportScore.length) {
+                setBasketballMatches((current) => {
+                  const updates = new Map(freshSportScore.map((match) => [
+                    `${Math.round(match.timestamp / 60000)}-${normalizeTeamName(match.home)}-${normalizeTeamName(match.away)}`,
+                    match,
+                  ]));
+                  return current.map((existing) => {
+                    const key = `${Math.round(existing.timestamp / 60000)}-${normalizeTeamName(existing.home)}-${normalizeTeamName(existing.away)}`;
+                    return updates.get(key) ?? existing;
+                  });
+                });
+              }
+            }
+          } catch (sportScoreError) {
+            console.warn("[Olympiacos Hub] SportScore live refresh failed:", sportScoreError);
+          }
+        } else if (sportScoreResponse.status === "rejected") {
+          console.warn("[Olympiacos Hub] SportScore live refresh request failed:", sportScoreResponse.reason);
         }
 
         if (!cancelled) setLiveUpdatedAt(new Date());
